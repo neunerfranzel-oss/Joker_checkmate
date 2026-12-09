@@ -1,0 +1,1067 @@
+/**
+ * chess.n9 – Anwendungslogik
+ * Benötigt: vendor/chess.js (0.10.3), assets/pieces.js, assets/lessons.js
+ */
+(function () {
+    'use strict';
+
+    const STORAGE_KEY = 'chess_n9_repo_learned_v1';
+    const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    const MATE_SCORE = 99999;
+    const OPPONENT_DELAY_MS = 450;
+    const AI_DELAY_MS = 300;
+
+    /* ========================================================================
+     * 1. SOUND
+     * ===================================================================== */
+    let soundOn = true;
+    let ctxAudio = null;
+
+    function playTone(kind) {
+        if (!soundOn) return;
+        try {
+            if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+            if (ctxAudio.state === 'suspended') ctxAudio.resume();
+            const now = ctxAudio.currentTime;
+
+            const beep = (type, f1, f2, vol, dur, start = 0, linear = false) => {
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.type = type;
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.frequency.setValueAtTime(f1, now + start);
+                gain.gain.setValueAtTime(vol, now + start);
+                if (linear) {
+                    osc.frequency.linearRampToValueAtTime(f2, now + start + dur);
+                    gain.gain.linearRampToValueAtTime(0.01, now + start + dur);
+                } else {
+                    osc.frequency.exponentialRampToValueAtTime(f2, now + start + dur);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + start + dur);
+                }
+                osc.start(now + start);
+                osc.stop(now + start + dur);
+            };
+
+            if (kind === 'move') beep('triangle', 220, 110, 0.18, 0.07);
+            else if (kind === 'capture') beep('sawtooth', 160, 75, 0.22, 0.11);
+            else if (kind === 'wrong') beep('sawtooth', 135, 95, 0.18, 0.18, 0, true);
+            else if (kind === 'done') {
+                [523.25, 659.25, 783.99].forEach((f, i) => beep('sine', f, f, 0.14, 0.22, i * 0.08));
+            }
+        } catch (e) { /* Audio nicht verfügbar – stumm weiterlaufen */ }
+    }
+
+    function toggleSound() {
+        soundOn = !soundOn;
+        const btn = document.getElementById('sound-toggle');
+        btn.textContent = soundOn ? '🔊' : '🔇';
+        btn.setAttribute('aria-pressed', String(!soundOn));
+    }
+
+    /* ========================================================================
+     * 2. ZUSTAND & PERSISTENZ
+     * ===================================================================== */
+    const chess = new Chess();
+    let currentLesson = LESSONS[0];
+    let stepIndex = 0;          // Anzahl bereits gespielter Hauptlinien-Züge
+    let isAiMode = false;
+    let playerColor = 'w';      // Seite des Lernenden (unabhängig von der Brettdrehung)
+    let orientation = 'w';      // Ansicht des Bretts
+    let selectedSquare = null;
+    let legalTargets = [];
+    let hintMove = null;
+    let listFilter = 'all';
+    let pendingTimer = null;
+
+    let vidStep = 0;
+    let vidTimer = null;
+    let vidPlaying = false;
+    let localVideoUrl = null;
+
+    function loadLearned() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            return new Set(Array.isArray(raw) ? raw : []);
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function saveLearned() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([...learnedSet]));
+        } catch (e) { /* z. B. privater Modus – Fortschritt nur für diese Sitzung */ }
+    }
+
+    const learnedSet = loadLearned();
+
+    /* ========================================================================
+     * 3. HILFSFUNKTIONEN
+     * ===================================================================== */
+    const $ = id => document.getElementById(id);
+
+    function toDeSan(san) {
+        return san
+            .replace(/^N/, 'S').replace(/^B/, 'L').replace(/^R/, 'T').replace(/^Q/, 'D')
+            .replace(/=N/, '=S').replace(/=B/, '=L').replace(/=R/, '=T').replace(/=Q/, '=D');
+    }
+
+    function clearPending() {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+    }
+
+    function setMoveBadge(label, styleType) {
+        const badge = $('move-badge');
+        badge.textContent = label;
+        const styles = {
+            gambit: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
+            good: 'bg-[#81b64c]/20 text-[#81b64c] border border-[#81b64c]/40',
+            mistake: 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
+            info: 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+        };
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded ' + (styles[styleType] || styles.info);
+    }
+
+    function setBookBadge(moveItem) {
+        if (moveItem && moveItem.sac) setMoveBadge('⚔️ GAMBIT-OPFER', 'gambit');
+        else setMoveBadge('★ BUCHZUG', 'good');
+    }
+
+    function updatePracticeText(msg) {
+        $('practice-feedback').textContent = msg;
+    }
+
+    function updatePracticeProgress() {
+        $('practice-progress').textContent = `Zug ${stepIndex} von ${currentLesson.moves.length}`;
+    }
+
+    function refreshBoardUi() {
+        renderBoard();
+        updateAdvantageBar();
+        updateTurnLabels();
+        renderNotation();
+    }
+
+    /* ========================================================================
+     * 4. NAVIGATION, FILTER & INFO-DIALOG
+     * ===================================================================== */
+    function openRepoModal() {
+        $('repo-modal').classList.remove('hidden');
+    }
+
+    function closeRepoModal() {
+        $('repo-modal').classList.add('hidden');
+    }
+
+    function updateProgress() {
+        $('learned-count').textContent = learnedSet.size;
+        $('total-count').textContent = LESSONS.length;
+        $('lesson-status-badge').classList.toggle('hidden', !learnedSet.has(currentLesson.id));
+    }
+
+    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#81b64c] text-[#262421] transition';
+    const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-stone-300 hover:text-white transition';
+
+    function selectMode(mode) {
+        $('nav-openings').className = mode === 'openings' ? NAV_ACTIVE : NAV_IDLE;
+        $('nav-gambits').className = mode === 'gambits' ? NAV_ACTIVE : NAV_IDLE;
+        const type = mode === 'gambits' ? 'gambit' : 'opening';
+        setListFilter(mode);
+        if (currentLesson.type !== type) {
+            const first = LESSONS.find(l => l.type === type);
+            if (first) loadLesson(first.id);
+        }
+    }
+
+    function setListFilter(filter) {
+        listFilter = filter;
+        ['all', 'openings', 'gambits', 'w', 'b'].forEach(f => {
+            const btn = $(`filter-${f}`);
+            if (!btn) return;
+            btn.className = f === filter
+                ? 'px-3 py-1 rounded text-xs font-semibold bg-[#3d3a36] text-white transition'
+                : 'px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition';
+        });
+        renderLessonSelector();
+    }
+
+    function renderLessonSelector() {
+        const box = $('lesson-selector-grid');
+        const query = $('search-input').value.toLowerCase().trim();
+        box.innerHTML = '';
+
+        const items = LESSONS.filter(item => {
+            if (listFilter === 'openings' && item.type !== 'opening') return false;
+            if (listFilter === 'gambits' && item.type !== 'gambit') return false;
+            if (listFilter === 'w' && item.color !== 'w') return false;
+            if (listFilter === 'b' && item.color !== 'b') return false;
+            if (query) {
+                return item.name.toLowerCase().includes(query) ||
+                    item.eco.toLowerCase().includes(query) ||
+                    item.summary.toLowerCase().includes(query);
+            }
+            return true;
+        });
+
+        if (items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'col-span-full text-xs text-stone-400 py-4 text-center';
+            empty.textContent = 'Keine passenden Einträge gefunden.';
+            box.appendChild(empty);
+            return;
+        }
+
+        items.forEach(item => {
+            const active = item.id === currentLesson.id;
+            const done = learnedSet.has(item.id);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.onclick = () => loadLesson(item.id);
+            btn.className = 'text-left px-3 py-2 rounded-md border text-xs transition flex items-center justify-between gap-2 ' +
+                (active
+                    ? 'bg-[#81b64c]/15 border-[#81b64c] text-white font-semibold'
+                    : 'bg-[#312e2b] border-stone-700/50 text-stone-300 hover:bg-[#3d3a36]');
+            if (active) btn.setAttribute('aria-current', 'true');
+
+            const name = document.createElement('span');
+            name.className = 'truncate';
+            name.textContent = item.name;
+            const tag = document.createElement('span');
+            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#81b64c] font-bold' : 'text-stone-500');
+            tag.textContent = done ? '✓' : item.eco;
+            btn.append(name, tag);
+            box.appendChild(btn);
+        });
+    }
+
+    function setCardTab(tab) {
+        if (tab !== 'video') stopVideo();
+        ['explain', 'practice', 'video'].forEach(t => {
+            const btn = $(`ctab-${t}`);
+            btn.className = t === tab
+                ? 'py-2.5 text-center border-b-2 border-[#81b64c] text-white transition'
+                : 'py-2.5 text-center border-b-2 border-transparent text-stone-400 hover:text-white transition';
+            btn.setAttribute('aria-selected', String(t === tab));
+            $(`cpanel-${t}`).classList.toggle('hidden', t !== tab);
+        });
+        if (tab === 'video') renderVideoBoard();
+        if (tab === 'practice') scheduleOpponentIfNeeded();
+    }
+
+    /* ========================================================================
+     * 5. LEKTION LADEN & ERKLÄRUNG
+     * ===================================================================== */
+    function loadLesson(id) {
+        const found = LESSONS.find(l => l.id === id);
+        if (!found) return;
+        clearPending();
+        stopVideo();
+        currentLesson = found;
+        playerColor = found.color;
+        orientation = found.color;
+
+        $('lesson-type-label').textContent = found.type === 'gambit' ? 'Gambit' : 'Eröffnung';
+        $('lesson-eco').textContent = found.eco;
+        $('lesson-side-label').textContent = found.color === 'w' ? 'Du spielst Weiß' : 'Du spielst Schwarz';
+        $('lesson-title').textContent = found.name;
+        $('lesson-summary').textContent = found.summary;
+        $('explain-idea').textContent = found.idea;
+        $('explain-plan').textContent = found.plan;
+
+        const movesWrap = $('explain-moves');
+        movesWrap.innerHTML = '';
+        found.moves.forEach((m, idx) => {
+            const moveNo = idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : '';
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.onclick = () => previewMoveOnBoard(idx);
+            chip.className = 'px-2 py-1 rounded bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-stone-200 transition';
+            chip.textContent = `${moveNo}${toDeSan(m.san)}`;
+            movesWrap.appendChild(chip);
+        });
+
+        $('yt-search-btn').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(found.ytSearch)}`;
+        $('yt-container').classList.add('hidden');
+        $('yt-container').innerHTML = '';
+        $('yt-input').value = '';
+
+        vidStep = 0;
+        updateProgress();
+        renderLessonSelector();
+        resetLessonBoard();
+        renderVideoBoard();
+    }
+
+    function previewMoveOnBoard(targetIdx) {
+        clearPending();
+        isAiMode = false;
+        hideAiControls();
+        chess.reset();
+        for (let i = 0; i <= targetIdx; i++) chess.move(currentLesson.moves[i].san);
+        stepIndex = targetIdx + 1;
+        selectedSquare = null;
+        legalTargets = [];
+        hintMove = null;
+        const item = currentLesson.moves[targetIdx];
+        setBookBadge(item);
+        refreshBoardUi();
+        updatePracticeProgress();
+        updatePracticeText(stepIndex >= currentLesson.moves.length
+            ? `${item.note} Ende der Hauptlinie – „Reset“ zum Üben oder gegen die KI weiterspielen.`
+            : item.note);
+    }
+
+    /* ========================================================================
+     * 6. ÜBEN (HAUPTLINIE) & KI-MODUS
+     * ===================================================================== */
+    function hideAiControls() {
+        $('ai-level-row').classList.add('hidden');
+        $('ai-level-row').classList.remove('flex');
+        $('practice-mode-tag').textContent = 'Lernmodus';
+        $('btn-hint').disabled = false;
+    }
+
+    function resetLessonBoard() {
+        clearPending();
+        isAiMode = false;
+        playerColor = currentLesson.color;
+        orientation = currentLesson.color;
+        chess.reset();
+        stepIndex = 0;
+        selectedSquare = null;
+        legalTargets = [];
+        hintMove = null;
+
+        $('practice-complete-box').classList.add('hidden');
+        hideAiControls();
+        setMoveBadge('★ BUCHZUG', 'good');
+        refreshBoardUi();
+        updatePracticeProgress();
+
+        if (playerColor === 'b') {
+            updatePracticeText('Der Gegner zieht den ersten Zug für Weiß...');
+            pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
+        } else {
+            updatePracticeText('Führe den ersten Zug auf dem Brett aus.');
+        }
+    }
+
+    /** Zieht den Gegnerzug der Hauptlinie nach, falls der Gegner am Zug ist (z. B. nach Vorschau/Zurück). */
+    function scheduleOpponentIfNeeded() {
+        if (isAiMode || pendingTimer) return;
+        if (stepIndex >= currentLesson.moves.length) return;
+        if (chess.turn() !== playerColor) {
+            pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
+        }
+    }
+
+    function playOpponentStep() {
+        pendingTimer = null;
+        if (isAiMode || stepIndex >= currentLesson.moves.length) return;
+        if (chess.turn() === playerColor) return;
+        const moveItem = currentLesson.moves[stepIndex];
+        const res = chess.move(moveItem.san);
+        if (!res) return;
+        playTone(res.captured ? 'capture' : 'move');
+        stepIndex++;
+        setBookBadge(moveItem);
+        refreshBoardUi();
+        updatePracticeProgress();
+
+        if (stepIndex >= currentLesson.moves.length) completeLesson();
+        else updatePracticeText(`${moveItem.note} Du bist am Zug.`);
+    }
+
+    function completeLesson() {
+        playTone('done');
+        learnedSet.add(currentLesson.id);
+        saveLearned();
+        updateProgress();
+        renderLessonSelector();
+        setMoveBadge('★ LINIE GEMEISTERT', 'good');
+        updatePracticeText('Zugfolge abgeschlossen. Du kannst jetzt gegen die KI weiterspielen oder erneut üben.');
+        $('practice-complete-box').classList.remove('hidden');
+    }
+
+    function startAiContinuation() {
+        clearPending();
+        isAiMode = true;
+        setCardTab('practice');
+        $('practice-complete-box').classList.add('hidden');
+        $('ai-level-row').classList.remove('hidden');
+        $('ai-level-row').classList.add('flex');
+        $('practice-mode-tag').textContent = 'Gegen KI';
+        $('practice-progress').textContent = 'Freies Spiel';
+        $('btn-hint').disabled = true;
+        setMoveBadge('● FREIES SPIEL', 'info');
+        hintMove = null;
+        renderBoard();
+        updateTurnLabels();
+
+        if (checkEnd()) return;
+        if (chess.turn() !== playerColor) {
+            updatePracticeText('Die KI ist am Zug...');
+            runAiTurn();
+        } else {
+            updatePracticeText('Du spielst jetzt gegen die KI weiter.');
+        }
+    }
+
+    /* ========================================================================
+     * 7. BRETT, EINGABE, TIPP & ZURÜCK
+     * ===================================================================== */
+    /** Darf der Lernende gerade eine Figur dieser Farbe bewegen? */
+    function canPlayerMove(pieceColor) {
+        if (chess.game_over() || pendingTimer) return false;
+        if (chess.turn() !== playerColor) return false;
+        if (pieceColor && pieceColor !== playerColor) return false;
+        if (!isAiMode && stepIndex >= currentLesson.moves.length) return false;
+        return true;
+    }
+
+    function renderBoard() {
+        const grid = $('chess-grid');
+        grid.innerHTML = '';
+
+        const matrix = chess.board();
+        const hist = chess.history({ verbose: true });
+        const last = hist.length ? hist[hist.length - 1] : null;
+        const inCheck = chess.in_check();
+        const turn = chess.turn();
+
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+        const dispRanks = orientation === 'w' ? ranks : [...ranks].reverse();
+        const dispFiles = orientation === 'w' ? files : [...files].reverse();
+
+        dispRanks.forEach((r, rIdx) => {
+            dispFiles.forEach((f, fIdx) => {
+                const sq = f + r;
+                const row = 8 - parseInt(r, 10);
+                const col = files.indexOf(f);
+                const light = (row + col) % 2 === 0;
+
+                const cell = document.createElement('div');
+                cell.className = `sq ${light ? 'light' : 'dark'}`;
+                cell.dataset.square = sq;
+
+                if (selectedSquare === sq) cell.classList.add('selected');
+                if (last && (last.from === sq || last.to === sq)) cell.classList.add('last-move');
+                if (hintMove) {
+                    if (hintMove.from === sq) cell.classList.add('hint-from');
+                    if (hintMove.to === sq) cell.classList.add('hint-to');
+                }
+
+                const piece = matrix[row][col];
+                if (piece && piece.type === 'k' && piece.color === turn && inCheck) cell.classList.add('in-check');
+
+                if (fIdx === 0) {
+                    const rLabel = document.createElement('span');
+                    rLabel.className = 'coord-rank';
+                    rLabel.textContent = r;
+                    cell.appendChild(rLabel);
+                }
+                if (rIdx === 7) {
+                    const fLabel = document.createElement('span');
+                    fLabel.className = 'coord-file';
+                    fLabel.textContent = f;
+                    cell.appendChild(fLabel);
+                }
+
+                const legal = legalTargets.find(m => m.to === sq);
+                if (legal) {
+                    const marker = document.createElement('div');
+                    marker.className = piece || legal.flags.includes('e') ? 'legal-ring' : 'legal-dot';
+                    cell.appendChild(marker);
+                }
+
+                if (piece) {
+                    const pEl = document.createElement('div');
+                    pEl.className = 'piece-img';
+                    pEl.innerHTML = PIECES[piece.color + piece.type.toUpperCase()];
+                    pEl.draggable = true;
+                    pEl.addEventListener('dragstart', e => {
+                        if (!canPlayerMove(piece.color)) {
+                            e.preventDefault();
+                            return;
+                        }
+                        e.dataTransfer.setData('text/plain', sq);
+                        e.dataTransfer.effectAllowed = 'move';
+                        // Neu zeichnen erst nach Drag-Start, sonst bricht der Browser das Ziehen ab.
+                        setTimeout(() => chooseSquare(sq, true), 0);
+                    });
+                    cell.appendChild(pEl);
+                }
+
+                cell.addEventListener('dragover', e => e.preventDefault());
+                cell.addEventListener('drop', e => {
+                    e.preventDefault();
+                    const fromSq = e.dataTransfer.getData('text/plain');
+                    const p = fromSq ? chess.get(fromSq) : null;
+                    if (fromSq && fromSq !== sq && p && canPlayerMove(p.color)) tryMove(fromSq, sq);
+                });
+                cell.addEventListener('click', () => onSquareClick(sq));
+                grid.appendChild(cell);
+            });
+        });
+    }
+
+    function onSquareClick(sq) {
+        if (!canPlayerMove()) return;
+        if (selectedSquare && legalTargets.some(m => m.to === sq)) {
+            tryMove(selectedSquare, sq);
+            return;
+        }
+        chooseSquare(sq, false);
+    }
+
+    function chooseSquare(sq, fromDrag) {
+        const p = chess.get(sq);
+        if (!p || !canPlayerMove(p.color)) {
+            selectedSquare = null;
+            legalTargets = [];
+            renderBoard();
+            return;
+        }
+        if (!fromDrag && selectedSquare === sq) {
+            selectedSquare = null;
+            legalTargets = [];
+        } else {
+            selectedSquare = sq;
+            legalTargets = chess.moves({ square: sq, verbose: true });
+        }
+        renderBoard();
+    }
+
+    /**
+     * Coach-Bewertung: vergleicht den gespielten Zug mit dem besten Zug der Stellung.
+     * Jeder Kandidat wird mit der besten Antwort des Gegners (1 Halbzug) bewertet –
+     * so werden auch hängende Figuren erkannt, nicht nur sofortiger Materialverlust.
+     */
+    function scoreAfterReply(pos, color) {
+        const sign = color === 'w' ? 1 : -1;
+        const replies = pos.moves();
+        if (!replies.length) return pos.in_check() ? MATE_SCORE : 0; // Matt gesetzt bzw. Patt
+        let worst = Infinity;
+        for (const reply of replies) {
+            pos.move(reply);
+            worst = Math.min(worst, sign * materialScore(pos));
+            pos.undo();
+        }
+        return worst;
+    }
+
+    function classifyPlayerMove(san) {
+        const color = chess.turn();
+        let best = -Infinity;
+        let played = -Infinity;
+        for (const m of chess.moves()) {
+            chess.move(m);
+            const val = scoreAfterReply(chess, color);
+            chess.undo();
+            if (val > best) best = val;
+            if (m === san) played = val;
+        }
+        const loss = best - played;
+        if (loss <= 10) return { label: '★ BESTER ZUG', style: 'good' };
+        if (loss <= 50) return { label: '✓ AUSGEZEICHNET', style: 'good' };
+        if (loss <= 120) return { label: '● GUT', style: 'info' };
+        if (loss <= 280) return { label: '? UNGENAUIGKEIT', style: 'mistake' };
+        return { label: '?? FEHLER', style: 'mistake' };
+    }
+
+    function tryMove(from, to, promo = null) {
+        const piece = chess.get(from);
+        const needsPromo = piece && piece.type === 'p' &&
+            ((piece.color === 'w' && to[1] === '8') || (piece.color === 'b' && to[1] === '1'));
+
+        if (needsPromo && !promo) {
+            const promos = chess.moves({ square: from, verbose: true }).filter(m => m.to === to);
+            if (promos.length > 0) {
+                showPromotionModal(from, to, piece.color);
+                return;
+            }
+        }
+
+        // Zug zuerst auf Legalität prüfen (ohne den Zustand zu verändern).
+        const candidate = chess.moves({ square: from, verbose: true })
+            .find(m => m.to === to && (!m.promotion || m.promotion === (promo || 'q')));
+        selectedSquare = null;
+        legalTargets = [];
+
+        if (!candidate) {
+            renderBoard();
+            return;
+        }
+
+        if (!isAiMode) {
+            const expected = currentLesson.moves[stepIndex];
+            if (!expected) {
+                renderBoard();
+                return;
+            }
+            if (candidate.san !== expected.san) {
+                playTone('wrong');
+                setMoveBadge('? NICHT DIE HAUPTLINIE', 'mistake');
+                renderBoard();
+                updatePracticeText(`„${toDeSan(candidate.san)}“ passt hier nicht zur Hauptlinie. Versuche es nochmal oder klicke auf Tipp.`);
+                return;
+            }
+
+            const moveObj = chess.move(candidate.san);
+            hintMove = null;
+            playTone(moveObj.captured ? 'capture' : 'move');
+            stepIndex++;
+            setBookBadge(expected);
+            refreshBoardUi();
+            updatePracticeProgress();
+
+            if (stepIndex >= currentLesson.moves.length) {
+                completeLesson();
+            } else {
+                updatePracticeText(`${expected.note} Der Gegner antwortet...`);
+                pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
+            }
+            return;
+        }
+
+        // KI-Modus: Zug bewerten, dann ausführen.
+        const badgeInfo = classifyPlayerMove(candidate.san);
+        const moveObj = chess.move(candidate.san);
+        hintMove = null;
+        setMoveBadge(badgeInfo.label, badgeInfo.style);
+        playTone(moveObj.captured ? 'capture' : 'move');
+        refreshBoardUi();
+
+        if (!checkEnd()) {
+            updatePracticeText('Die KI überlegt...');
+            runAiTurn();
+        }
+    }
+
+    function showPromotionModal(from, to, color) {
+        const modal = $('promo-modal');
+        const opts = $('promo-options');
+        opts.innerHTML = '';
+        const names = { q: 'Dame', r: 'Turm', b: 'Läufer', n: 'Springer' };
+        ['q', 'r', 'b', 'n'].forEach(t => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.title = names[t];
+            btn.setAttribute('aria-label', names[t]);
+            btn.className = 'w-12 h-12 rounded bg-[#312e2b] hover:bg-[#81b64c] p-1 transition';
+            btn.innerHTML = PIECES[color + t.toUpperCase()];
+            btn.onclick = () => {
+                modal.classList.add('hidden');
+                tryMove(from, to, t);
+            };
+            opts.appendChild(btn);
+        });
+        modal.classList.remove('hidden');
+    }
+
+    function showHint() {
+        if (isAiMode) return;
+        const expected = currentLesson.moves[stepIndex];
+        if (!expected || chess.turn() !== playerColor) return;
+        const match = chess.moves({ verbose: true }).find(m => m.san === expected.san);
+        if (match) {
+            hintMove = { from: match.from, to: match.to };
+            setMoveBadge('💡 TIPP', 'info');
+            renderBoard();
+            updatePracticeText(`Tipp: Ziehe von ${match.from} nach ${match.to} (${toDeSan(expected.san)}).`);
+        }
+    }
+
+    function undoLastMove() {
+        clearPending();
+        hintMove = null;
+        selectedSquare = null;
+        legalTargets = [];
+
+        if (chess.history().length === 0) return;
+
+        // Mindestens einen Halbzug zurück, dann so weit, bis der Lernende wieder am Zug ist.
+        do {
+            chess.undo();
+            if (!isAiMode && stepIndex > 0) stepIndex--;
+        } while (chess.history().length > 0 && chess.turn() !== playerColor);
+
+        if (!isAiMode) {
+            $('practice-complete-box').classList.add('hidden');
+            updatePracticeProgress();
+            setMoveBadge('★ BUCHZUG', 'good');
+        }
+        updatePracticeText('Zug zurückgenommen.');
+        refreshBoardUi();
+
+        // Beim Schwarz-Training steht nach dem Zurücknehmen evtl. wieder Weiß am Zug.
+        if (!isAiMode) scheduleOpponentIfNeeded();
+        else if (chess.turn() !== playerColor && !chess.game_over()) runAiTurn();
+    }
+
+    function flipBoard() {
+        orientation = orientation === 'w' ? 'b' : 'w';
+        updateTurnLabels();
+        renderBoard();
+        renderVideoBoard();
+    }
+
+    function updateTurnLabels() {
+        $('turn-label').textContent = chess.turn() === 'w' ? 'Weiß am Zug' : 'Schwarz am Zug';
+        const you = playerColor === 'w' ? 'Weiß' : 'Schwarz';
+        const opp = playerColor === 'w' ? 'Schwarz' : 'Weiß';
+        // Unten steht immer die Seite, aus deren Sicht das Brett gezeigt wird.
+        const bottomIsPlayer = orientation === playerColor;
+        $('player-label').textContent = bottomIsPlayer ? `Du (${you})` : `Gegner (${opp})`;
+        $('opponent-label').textContent = bottomIsPlayer ? `Gegner (${opp})` : `Du (${you})`;
+    }
+
+    function renderNotation() {
+        const box = $('practice-notation');
+        const hist = chess.history();
+        if (!hist.length) {
+            box.textContent = 'Noch keine Züge gespielt.';
+            return;
+        }
+        const parts = [];
+        for (let i = 0; i < hist.length; i += 2) {
+            const n = Math.floor(i / 2) + 1;
+            const w = toDeSan(hist[i]);
+            const b = hist[i + 1] ? ` ${toDeSan(hist[i + 1])}` : '';
+            parts.push(`${n}. ${w}${b}`);
+        }
+        box.textContent = parts.join('   ');
+    }
+
+    /* ========================================================================
+     * 8. BEWERTUNG & KI (MINIMAX + ALPHA-BETA)
+     * ===================================================================== */
+    
+    /*
+     * Figuren-Feld-Tabellen (vereinfachte Bewertungsfunktion nach T. Michniewski),
+     * aus Sicht von Weiß, Zeile 0 = 8. Reihe. Für Schwarz wird die Tabelle gespiegelt.
+     */
+    const PST = {
+        p: [0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5,
+            0, 0, 0, 20, 20, 0, 0, 0, 5, -5, -10, 0, 0, -10, -5, 5, 5, 10, 10, -20, -20, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0],
+        n: [-50, -40, -30, -30, -30, -30, -40, -50, -40, -20, 0, 0, 0, 0, -20, -40, -30, 0, 10, 15, 15, 10, 0, -30, -30, 5, 15, 20, 20, 15, 5, -30,
+            -30, 0, 15, 20, 20, 15, 0, -30, -30, 5, 10, 15, 15, 10, 5, -30, -40, -20, 0, 5, 5, 0, -20, -40, -50, -40, -30, -30, -30, -30, -40, -50],
+        b: [-20, -10, -10, -10, -10, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 10, 10, 5, 0, -10, -10, 5, 5, 10, 10, 5, 5, -10,
+            -10, 0, 10, 10, 10, 10, 0, -10, -10, 10, 10, 10, 10, 10, 10, -10, -10, 5, 0, 0, 0, 0, 5, -10, -20, -10, -10, -10, -10, -10, -10, -20],
+        r: [0, 0, 0, 0, 0, 0, 0, 0, 5, 10, 10, 10, 10, 10, 10, 5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5,
+            -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, 0, 0, 0, 5, 5, 0, 0, 0],
+        q: [-20, -10, -10, -5, -5, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 5, 5, 5, 0, -10, -5, 0, 5, 5, 5, 5, 0, -5,
+            0, 0, 5, 5, 5, 5, 0, -5, -10, 5, 5, 5, 5, 5, 0, -10, -10, 0, 5, 0, 0, 0, 0, -10, -20, -10, -10, -5, -5, -10, -10, -20],
+        k: [-30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30,
+            -20, -30, -30, -40, -40, -30, -30, -20, -10, -20, -20, -20, -20, -20, -20, -10, 20, 20, 0, 0, 0, 0, 20, 20, 20, 30, 10, 0, 0, 10, 30, 20]
+    };
+
+    /** Material + Figurenstellung in Centipawns aus Sicht von Weiß (schnell, für die Suche). */
+    function materialScore(pos) {
+        let score = 0;
+        const b = pos.board();
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p) continue;
+                if (p.color === 'w') score += PIECE_VALUES[p.type] + PST[p.type][r * 8 + c];
+                else score -= PIECE_VALUES[p.type] + PST[p.type][(7 - r) * 8 + c];
+            }
+        }
+        return score;
+    }
+
+    /** Vollständige Bewertung inkl. Matt/Remis (für Anzeige – nicht in der Suche verwenden). */
+    function evaluateBoard(pos) {
+        if (pos.in_checkmate()) return pos.turn() === 'w' ? -MATE_SCORE : MATE_SCORE;
+        if (pos.in_draw()) return 0;
+        return materialScore(pos);
+    }
+
+    /** Schlagzüge zuerst – verbessert das Alpha-Beta-Abschneiden deutlich. */
+    function orderedMoves(pos) {
+        const moves = pos.moves();
+        return moves.filter(m => m.includes('x')).concat(moves.filter(m => !m.includes('x')));
+    }
+
+    function updateAdvantageBar() {
+        const cp = evaluateBoard(chess);
+        const bar = $('adv-white');
+        if (Math.abs(cp) >= MATE_SCORE) {
+            bar.style.height = cp > 0 ? '100%' : '0%';
+            $('adv-text').textContent = cp > 0 ? 'Matt (Weiß)' : 'Matt (Schwarz)';
+            return;
+        }
+        const pawns = cp / 100;
+        const bounded = Math.max(-8, Math.min(8, pawns));
+        bar.style.height = `${Math.round(((bounded + 8) / 16) * 100)}%`;
+        $('adv-text').textContent = `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
+        $('adv-text').title = 'Bewertung (Material + Figurenstellung) in Bauerneinheiten';
+    }
+
+    /**
+     * Minimax mit Alpha-Beta. Matt wird über „keine legalen Züge + Schach“ erkannt,
+     * Patt über „keine legalen Züge ohne Schach“. Teure Wiederholungsprüfungen
+     * von chess.js werden in der Suche bewusst vermieden.
+     */
+    function minimax(pos, depth, alpha, beta, maximizing, ply = 1) {
+        if (depth === 0) return materialScore(pos);
+        const moves = orderedMoves(pos);
+        if (!moves.length) {
+            if (!pos.in_check()) return 0;
+            return maximizing ? -MATE_SCORE + ply : MATE_SCORE - ply;
+        }
+        if (maximizing) {
+            let best = -Infinity;
+            for (const m of moves) {
+                pos.move(m);
+                best = Math.max(best, minimax(pos, depth - 1, alpha, beta, false, ply + 1));
+                pos.undo();
+                alpha = Math.max(alpha, best);
+                if (beta <= alpha) break;
+            }
+            return best;
+        }
+        let best = Infinity;
+        for (const m of moves) {
+            pos.move(m);
+            best = Math.min(best, minimax(pos, depth - 1, alpha, beta, true, ply + 1));
+            pos.undo();
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+        }
+        return best;
+    }
+
+    function pickAiMove(depth) {
+        const moves = chess.moves();
+        if (!moves.length) return null;
+        const maximizing = chess.turn() === 'w';
+        // Zufällige Reihenfolge = Abwechslung bei gleich guten Zügen (Fisher-Yates).
+        for (let i = moves.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [moves[i], moves[j]] = [moves[j], moves[i]];
+        }
+        let chosen = moves[0];
+        let bestScore = maximizing ? -Infinity : Infinity;
+        for (const m of moves) {
+            chess.move(m);
+            if (chess.in_checkmate()) {   // Matt in 1 immer spielen – auch auf der leichtesten Stufe
+                chess.undo();
+                return m;
+            }
+            const val = minimax(chess, depth - 1, -Infinity, Infinity, !maximizing);
+            chess.undo();
+            if (maximizing ? val > bestScore : val < bestScore) {
+                bestScore = val;
+                chosen = m;
+            }
+        }
+        return chosen;
+    }
+
+    function runAiTurn() {
+        const depth = parseInt($('ai-strength').value || '2', 10);
+        clearPending();
+        pendingTimer = setTimeout(() => {
+            pendingTimer = null;
+            if (!isAiMode || chess.game_over() || chess.turn() === playerColor) return;
+            const chosen = pickAiMove(depth);
+            if (!chosen) return;
+            const mv = chess.move(chosen);
+            playTone(mv.captured ? 'capture' : 'move');
+            refreshBoardUi();
+            if (!checkEnd()) updatePracticeText(`KI spielte ${toDeSan(mv.san)}. Du bist am Zug.`);
+        }, AI_DELAY_MS);
+    }
+
+    function checkEnd() {
+        if (!chess.game_over()) return false;
+        playTone('done');
+        if (chess.in_checkmate()) {
+            const winner = chess.turn() === 'w' ? 'Schwarz' : 'Weiß';
+            const youWon = chess.turn() !== playerColor;
+            setMoveBadge(youWon ? '★ SCHACHMATT' : '✗ MATT', youWon ? 'good' : 'mistake');
+            updatePracticeText(`Schachmatt — ${winner} gewinnt.`);
+        } else if (chess.in_stalemate()) {
+            updatePracticeText('Patt — die Partie endet remis.');
+        } else if (chess.in_threefold_repetition()) {
+            updatePracticeText('Dreifache Stellungswiederholung — remis.');
+        } else if (chess.insufficient_material()) {
+            updatePracticeText('Ungenügendes Material — remis.');
+        } else {
+            updatePracticeText('Partie endet remis (50-Züge-Regel).');
+        }
+        return true;
+    }
+
+    /* ========================================================================
+     * 9. VIDEO: ANIMIERTES BRETT, YOUTUBE & LOKALES VIDEO
+     * ===================================================================== */
+    function renderVideoBoard() {
+        const grid = $('video-grid');
+        grid.innerHTML = '';
+        const temp = new Chess();
+        for (let i = 0; i < vidStep; i++) temp.move(currentLesson.moves[i].san);
+        const matrix = temp.board();
+        const hist = temp.history({ verbose: true });
+        const last = hist.length ? hist[hist.length - 1] : null;
+
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+        const dispRanks = orientation === 'w' ? ranks : [...ranks].reverse();
+        const dispFiles = orientation === 'w' ? files : [...files].reverse();
+
+        dispRanks.forEach(r => {
+            dispFiles.forEach(f => {
+                const sq = f + r;
+                const row = 8 - parseInt(r, 10);
+                const col = files.indexOf(f);
+                const cell = document.createElement('div');
+                cell.className = `sq ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
+                if (last && (last.from === sq || last.to === sq)) cell.classList.add('last-move');
+                const piece = matrix[row][col];
+                if (piece) {
+                    const pEl = document.createElement('div');
+                    pEl.className = 'piece-img';
+                    pEl.innerHTML = PIECES[piece.color + piece.type.toUpperCase()];
+                    cell.appendChild(pEl);
+                }
+                grid.appendChild(cell);
+            });
+        });
+
+        $('video-step-label').textContent = `Schritt ${vidStep} / ${currentLesson.moves.length}`;
+        if (vidStep === 0) {
+            $('video-move-label').textContent = 'Ausgangsstellung';
+            $('video-caption').textContent = currentLesson.idea;
+        } else {
+            const m = currentLesson.moves[vidStep - 1];
+            const moveNo = Math.floor((vidStep - 1) / 2) + 1;
+            const prefix = (vidStep - 1) % 2 === 0 ? `${moveNo}. ` : `${moveNo}... `;
+            $('video-move-label').textContent = `${prefix}${toDeSan(m.san)}`;
+            $('video-caption').textContent = m.note;
+        }
+    }
+
+    function stepVideo(delta) {
+        stopVideo();
+        const next = vidStep + delta;
+        if (next >= 0 && next <= currentLesson.moves.length) {
+            vidStep = next;
+            renderVideoBoard();
+        }
+    }
+
+    function stopVideo() {
+        vidPlaying = false;
+        clearInterval(vidTimer);
+        $('btn-video-play').textContent = 'Abspielen';
+    }
+
+    function toggleVideoPlay() {
+        if (vidPlaying) {
+            stopVideo();
+            return;
+        }
+        if (vidStep >= currentLesson.moves.length) {
+            vidStep = 0;
+            renderVideoBoard();
+        }
+        vidPlaying = true;
+        $('btn-video-play').textContent = 'Pause';
+        vidTimer = setInterval(() => {
+            if (vidStep < currentLesson.moves.length) {
+                vidStep++;
+                renderVideoBoard();
+            } else {
+                stopVideo();
+            }
+        }, 1200);
+    }
+
+    /** Liefert die 11-stellige Video-ID oder null. Nur gültige ID-Zeichen werden akzeptiert. */
+    function parseYouTubeId(input) {
+        const s = (input || '').trim();
+        if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+        let url;
+        try {
+            url = new URL(s);
+        } catch (e) {
+            return null;
+        }
+        const host = url.hostname.replace(/^www\.|^m\./, '');
+        let id = null;
+        if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+        else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+            id = url.searchParams.get('v');
+            const m = url.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/?#]+)/);
+            if (!id && m) id = m[1];
+        }
+        return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+
+    function loadYouTubeEmbed() {
+        const id = parseYouTubeId($('yt-input').value);
+        const box = $('yt-container');
+        if (!id) {
+            $('yt-input').classList.add('border-rose-500');
+            $('yt-input').setAttribute('aria-invalid', 'true');
+            return;
+        }
+        $('yt-input').classList.remove('border-rose-500');
+        $('yt-input').removeAttribute('aria-invalid');
+        box.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.className = 'w-full h-full';
+        // youtube-nocookie.com: setzt erst beim Abspielen Cookies (datenschutzfreundlicher).
+        iframe.src = `https://www.youtube-nocookie.com/embed/${id}`;
+        iframe.title = 'YouTube-Video';
+        iframe.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.allowFullscreen = true;
+        box.appendChild(iframe);
+        box.classList.remove('hidden');
+    }
+
+    function loadLocalVideo(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const player = $('local-video');
+        if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
+        localVideoUrl = URL.createObjectURL(file);
+        player.src = localVideoUrl;
+        player.classList.remove('hidden');
+        player.play().catch(() => {});
+    }
+
+    /* ========================================================================
+     * 10. START & ÖFFENTLICHE HANDLER (für onclick-Attribute im HTML)
+     * ===================================================================== */
+    Object.assign(window, {
+        selectMode, setListFilter, renderLessonSelector, setCardTab,
+        openRepoModal, closeRepoModal, toggleSound,
+        undoLastMove, resetLessonBoard, flipBoard, showHint, startAiContinuation,
+        toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
+    });
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            closeRepoModal();
+            $('promo-modal').classList.add('hidden');
+        }
+    });
+    $('repo-modal').addEventListener('click', e => {
+        if (e.target.id === 'repo-modal') closeRepoModal();
+    });
+    $('yt-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') loadYouTubeEmbed();
+    });
+
+    $('total-count').textContent = LESSONS.length;
+    $('filter-all').textContent = `Alle (${LESSONS.length})`;
+    loadLesson(LESSONS[0].id);
+})();

@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Lektionen gegen Schachregeln prüfen
+        run: npm test
+      - name: Tailwind-CSS ist aktuell
+        run: |
+          npm run build:css
+          git diff --exit-code assets/tailwind.css || (echo "::error::assets/tailwind.css ist veraltet – bitte 'npm run build:css' ausführen und committen." && exit 1)

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#262421">
+    <meta name="description" content="chess.n9 – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen und eine eingebaute Schach-KI.">
+    <title>chess.n9 — Eröffnungen &amp; Gambits lernen</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/tailwind.css">
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <noscript><p class="p-4 text-center text-sm">chess.n9 benötigt JavaScript.</p></noscript>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-[#262421] border-b border-stone-700/60 px-4 py-2.5 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-4 sm:gap-6">
+                <button type="button" onclick="selectMode('openings')" class="flex items-center gap-2.5 text-left">
+                    <span class="w-8 h-8 rounded bg-[#81b64c] text-[#262421] font-extrabold flex items-center justify-center text-base">♞</span>
+                    <span class="text-lg font-extrabold tracking-tight text-white">chess.n9</span>
+                </button>
+
+                <nav class="flex items-center gap-1 bg-[#312e2b] p-1 rounded-md border border-stone-700/50">
+                    <button type="button" id="nav-openings" onclick="selectMode('openings')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#81b64c] text-[#262421] transition">
+                        Eröffnungen
+                    </button>
+                    <button type="button" id="nav-gambits" onclick="selectMode('gambits')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-stone-300 hover:text-white transition">
+                        Gambits
+                    </button>
+                </nav>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 text-sm">
+                <button type="button" onclick="openRepoModal()" class="px-3 py-1.5 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] text-stone-200 text-xs font-semibold border border-stone-700/60 transition">
+                    Info
+                </button>
+                <div class="bg-[#312e2b] px-3 py-1.5 rounded-md border border-stone-700/50 flex items-center gap-2">
+                    <span class="text-stone-400 hidden sm:inline">Gelernt:</span>
+                    <strong id="learned-count" class="text-[#81b64c]">0</strong>
+                    <span class="text-stone-500">/</span>
+                    <span id="total-count" class="text-stone-300">22</span>
+                </div>
+                <button id="sound-toggle" type="button" onclick="toggleSound()" title="Ton ein/aus" aria-label="Ton ein/aus" aria-pressed="false" class="px-2.5 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-sm transition">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Repository & Context Modal -->
+    <div id="repo-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="repo-modal-title">
+        <div class="bg-[#262421] border border-stone-600 rounded-lg max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-700/70 pb-3">
+                <div>
+                    <h2 id="repo-modal-title" class="text-lg font-extrabold text-white">Über chess.n9</h2>
+                    <p class="text-xs text-stone-400 mt-0.5">Eröffnungen &amp; Gambits lernen – direkt im Browser</p>
+                </div>
+                <button type="button" onclick="closeRepoModal()" class="px-2.5 py-1 rounded bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-semibold">
+                    Schließen
+                </button>
+            </div>
+
+            <div class="space-y-2.5 text-xs sm:text-sm text-stone-300 leading-relaxed">
+                <div class="bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
+                    <div class="font-bold text-white mb-1">Projekt &amp; Struktur</div>
+                    <p><strong>chess.n9</strong> ist eine statische Web-App ohne Server, Konto oder Tracking. Sie kombiniert eine kuratierte Datenbank aus <strong>12 Schacheröffnungen</strong> und <strong>10 Gambits</strong> mit einem interaktiven Brett, einem Coach mit Zugbewertungs-Badges, einer Video-/Animationsansicht und einer integrierten Schach-KI.</p>
+                </div>
+
+                <div class="bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
+                    <div class="font-bold text-[#81b64c] mb-1">Enthaltene Modi &amp; Features</div>
+                    <ul class="list-disc list-inside space-y-1 text-stone-300">
+                        <li><strong>Erklärung:</strong> Zeigt Idee, Kernidee, wichtige Pläne/Fallen sowie anklickbare Hauptzüge zur direkten Stellungs-Vorschau.</li>
+                        <li><strong>Üben:</strong> Geführtes Nachspielen per Klick oder Drag &amp; Drop (inkl. Bauernumwandlung), Tipp-Button, automatischem Gegnerzug, Zurück/Reset/Brett drehen und nahtlosem Weiterspielen gegen die KI (3 Stärkestufen).</li>
+                        <li><strong>Video:</strong> Animierter Zug-Abspieler auf dem Brett mit Abspielen/Pause/Schrittweise, YouTube-Einbettung/-Suche und lokalem Video (MP4/WebM, bleibt auf deinem Gerät).</li>
+                        <li><strong>Coach-Badges:</strong> Im Lernmodus <span class="font-mono text-white">★ BUCHZUG</span> und <span class="font-mono text-white">⚔️ GAMBIT-OPFER</span>; gegen die KI <span class="font-mono text-white">★ BESTER ZUG</span>, <span class="font-mono text-white">✓ AUSGEZEICHNET</span>, <span class="font-mono text-white">● GUT</span>, <span class="font-mono text-white">? UNGENAUIGKEIT</span> und <span class="font-mono text-white">?? FEHLER</span>.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60 font-mono text-xs text-stone-300">
+                    <div>Lernfortschritt wird nur lokal im Browser gespeichert (localStorage) · Lektionen: 22 (12 Eröffnungen, 10 Gambits) · Quellcode: MIT-Lizenz</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-stone-700/70">
+                <button type="button" onclick="closeRepoModal()" class="px-4 py-2 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-semibold transition">
+                    Fertig
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
+
+        <!-- Two Balanced Columns: Board Left, Learning Card Right -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Left Column: Advantage Bar + Chessboard + Controls -->
+            <div class="lg:col-span-6 flex flex-col items-center">
+                <div class="w-full max-w-[540px] flex items-center justify-between text-xs text-stone-400 mb-1.5 px-1">
+                    <span id="opponent-label">Gegner (Schwarz)</span>
+                    <span id="turn-label" class="font-semibold text-stone-200">Weiß am Zug</span>
+                </div>
+
+                <div class="w-full flex items-stretch justify-center gap-2">
+                    <div class="adv-bar" title="Bewertung (Weiß / Schwarz)" aria-hidden="true">
+                        <div id="adv-white" class="adv-bar-white" style="height: 50%;"></div>
+                    </div>
+
+                    <div id="board-box" class="board-box" aria-label="Schachbrett">
+                        <div id="chess-grid" class="chess-grid"></div>
+
+                        <div id="promo-modal" role="dialog" aria-label="Bauernumwandlung" class="hidden absolute inset-0 bg-black/75 z-20 flex items-center justify-center p-4">
+                            <div class="bg-[#262421] border border-stone-600 rounded-lg p-4 text-center shadow-xl">
+                                <p class="text-sm font-semibold text-white mb-3">Figur für Umwandlung wählen:</p>
+                                <div id="promo-options" class="flex gap-2 justify-center"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full max-w-[540px] flex items-center justify-between text-xs text-stone-400 mt-1.5 px-1">
+                    <span id="player-label">Du (Weiß)</span>
+                    <span id="adv-text" class="font-mono text-stone-300" title="Bewertung in Bauerneinheiten">0.0</span>
+                </div>
+
+                <!-- Transport & Action Controls -->
+                <div class="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 mt-3">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="undoLastMove()" class="px-3.5 py-2 rounded-md bg-[#262421] hover:bg-[#3d3a36] text-stone-200 text-sm font-medium border border-stone-700/60 transition">
+                            Zurück
+                        </button>
+                        <button type="button" onclick="resetLessonBoard()" class="px-3.5 py-2 rounded-md bg-[#262421] hover:bg-[#3d3a36] text-stone-200 text-sm font-medium border border-stone-700/60 transition">
+                            Reset
+                        </button>
+                        <button type="button" onclick="flipBoard()" class="px-3.5 py-2 rounded-md bg-[#262421] hover:bg-[#3d3a36] text-stone-200 text-sm font-medium border border-stone-700/60 transition">
+                            Brett drehen
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-hint" onclick="showHint()" class="px-3.5 py-2 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-white text-sm font-medium border border-stone-600/50 transition">
+                            Tipp
+                        </button>
+                        <button type="button" onclick="startAiContinuation()" class="px-3.5 py-2 rounded-md bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-sm font-bold transition">
+                            Gegen KI weiterspielen
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Focused Learning Card (Erklärung / Üben / Video) -->
+            <section class="lg:col-span-6 bg-[#262421] rounded-lg border border-stone-700/60 overflow-hidden shadow-lg">
+                <!-- Card Header -->
+                <div class="px-5 py-4 border-b border-stone-700/60 flex items-start justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2 text-xs text-stone-400 mb-1 flex-wrap">
+                            <span id="lesson-type-label" class="font-semibold text-[#81b64c]">Eröffnung</span>
+                            <span>•</span>
+                            <span id="lesson-eco" class="font-mono">C50</span>
+                            <span>•</span>
+                            <span id="lesson-side-label">Du spielst Weiß</span>
+                        </div>
+                        <h1 id="lesson-title" class="text-xl font-bold text-white">Italienische Partie</h1>
+                        <p id="lesson-summary" class="text-xs text-stone-400 mt-1">Klassischer offener Auftakt mit Zentrumskontrolle und Blick auf f7.</p>
+                    </div>
+                    <span id="lesson-status-badge" class="hidden text-xs font-semibold px-2.5 py-1 rounded bg-[#81b64c]/20 text-[#81b64c] shrink-0">
+                        Gelernt
+                    </span>
+                </div>
+
+                <!-- 3 Tabs Inside Card -->
+                <div role="tablist" class="grid grid-cols-3 border-b border-stone-700/60 bg-[#312e2b] text-sm font-semibold">
+                    <button id="ctab-explain" type="button" role="tab" aria-controls="cpanel-explain" onclick="setCardTab('explain')" class="py-2.5 text-center border-b-2 border-[#81b64c] text-white transition">
+                        Erklärung
+                    </button>
+                    <button id="ctab-practice" type="button" role="tab" aria-controls="cpanel-practice" onclick="setCardTab('practice')" class="py-2.5 text-center border-b-2 border-transparent text-stone-400 hover:text-white transition">
+                        Üben
+                    </button>
+                    <button id="ctab-video" type="button" role="tab" aria-controls="cpanel-video" onclick="setCardTab('video')" class="py-2.5 text-center border-b-2 border-transparent text-stone-400 hover:text-white transition">
+                        Video
+                    </button>
+                </div>
+
+                <!-- Tab 1: Erklärung -->
+                <div id="cpanel-explain" class="p-5 space-y-4">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">Idee &amp; Kernidee</h2>
+                        <p id="explain-idea" class="text-sm text-stone-200 leading-relaxed">Weiß besetzt mit e4 das Zentrum, entwickelt rasch Leichtfiguren und zielt mit dem Läufer auf c4 auf das schwache Feld f7.</p>
+                    </div>
+
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">Typische Pläne &amp; Fallen</h2>
+                        <p id="explain-plan" class="text-sm text-stone-300 leading-relaxed">Kurz rochieren, mit c2-c3 und d2-d4 ein starkes Bauernzentrum aufbauen und den Springer über d2-f1-g3 ins Spiel bringen. Vorsicht vor schnellem Gegenspiel im Zentrum.</p>
+                    </div>
+
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-2">Zugfolge (anklickbar zur Vorschau)</h2>
+                        <div id="explain-moves" class="flex flex-wrap gap-1.5 font-mono text-xs"></div>
+                    </div>
+
+                    <div class="pt-2 flex items-center gap-2.5 flex-wrap">
+                        <button type="button" onclick="setCardTab('practice')" class="px-4 py-2 rounded-md bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-sm font-bold transition">
+                            Jetzt üben
+                        </button>
+                        <button type="button" onclick="setCardTab('video')" class="px-4 py-2 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-sm font-medium transition">
+                            Video ansehen
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Üben -->
+                <div id="cpanel-practice" class="hidden p-5 space-y-4">
+                    <div class="flex items-center justify-between text-xs text-stone-400">
+                        <span id="practice-progress">Zug 0 von 7</span>
+                        <span id="practice-mode-tag" class="text-[#81b64c] font-semibold">Lernmodus</span>
+                    </div>
+
+                    <!-- Coach Feedback + Move Badge -->
+                    <div class="p-3.5 rounded-md bg-[#312e2b] border border-stone-700/60 space-y-2">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">chess.n9 Coach</span>
+                            <span id="move-badge" class="text-xs font-bold px-2.5 py-0.5 rounded bg-[#81b64c]/20 text-[#81b64c] border border-[#81b64c]/40">★ BUCHZUG</span>
+                        </div>
+                        <p id="practice-feedback" aria-live="polite" class="text-sm text-stone-200 leading-relaxed">Führe den ersten Zug auf dem Brett aus.</p>
+                    </div>
+
+                    <div id="practice-complete-box" class="hidden p-3.5 rounded-md bg-[#81b64c]/15 border border-[#81b64c]/40 space-y-2.5">
+                        <p class="text-sm font-semibold text-white">Sehr gut! Du hast diese Zugfolge abgeschlossen.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="startAiContinuation()" class="px-3.5 py-2 rounded-md bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-xs font-bold transition">
+                                Gegen KI weiterspielen
+                            </button>
+                            <button type="button" onclick="resetLessonBoard()" class="px-3.5 py-2 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-semibold transition">
+                                Nochmal üben
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="ai-level-row" class="hidden items-center justify-between pt-2 border-t border-stone-700/60 text-xs">
+                        <span class="text-stone-400">KI-Stärke:</span>
+                        <select id="ai-strength" aria-label="KI-Stärke" class="bg-[#312e2b] border border-stone-700 text-stone-200 rounded px-2.5 py-1.5">
+                            <option value="1">Einsteiger (1 Halbzug)</option>
+                            <option value="2" selected>Fortgeschritten (2 Halbzüge)</option>
+                            <option value="3">Stark (3 Halbzüge)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">Gespielte Züge</h3>
+                        <div id="practice-notation" class="bg-[#312e2b] border border-stone-700/60 rounded-md p-3 font-mono text-xs text-stone-300 min-h-[72px] max-h-40 overflow-y-auto">Noch keine Züge gespielt.</div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Video -->
+                <div id="cpanel-video" class="hidden p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-4 items-center bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
+                        <div class="video-board-box shrink-0">
+                            <div id="video-grid" class="chess-grid"></div>
+                        </div>
+                        <div class="space-y-2.5 flex-1 w-full">
+                            <div class="flex items-center justify-between text-xs text-stone-400">
+                                <span id="video-step-label">Schritt 0 / 7</span>
+                                <span id="video-move-label" class="font-mono text-[#81b64c] font-semibold">Ausgangsstellung</span>
+                            </div>
+                            <p id="video-caption" class="text-sm text-stone-200 leading-relaxed min-h-[60px]">Weiß besetzt mit e4 das Zentrum, entwickelt rasch Leichtfiguren und zielt mit dem Läufer auf c4 auf das schwache Feld f7.</p>
+                            <div class="flex flex-wrap gap-2 pt-1">
+                                <button type="button" id="btn-video-play" onclick="toggleVideoPlay()" class="px-3 py-1.5 rounded bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-xs font-bold transition">Abspielen</button>
+                                <button type="button" onclick="stepVideo(-1)" class="px-3 py-1.5 rounded bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-medium transition">
+                                    Zurück
+                                </button>
+                                <button type="button" onclick="stepVideo(1)" class="px-3 py-1.5 rounded bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-medium transition">
+                                    Weiter
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-1 border-t border-stone-700/60">
+                        <label class="block text-xs font-semibold text-stone-400">YouTube-Video einbetten oder suchen</label>
+                        <div class="flex gap-2 flex-wrap sm:flex-nowrap">
+                            <input id="yt-input" type="url" inputmode="url" aria-label="YouTube-Link" placeholder="YouTube-Link oder Video-ID einfügen..." class="flex-1 bg-[#312e2b] border border-stone-700 rounded-md px-3 py-1.5 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-[#81b64c]">
+                            <button type="button" onclick="loadYouTubeEmbed()" class="px-3 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-xs font-semibold text-white transition">
+                                Laden
+                            </button>
+                            <a id="yt-search-btn" href="https://www.youtube.com/results?search_query=Italienische%20Partie%20Schach%20Er%C3%B6ffnung" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700 text-xs font-semibold text-[#81b64c] flex items-center transition">
+                                YouTube-Suche
+                            </a>
+                        </div>
+                        <div id="yt-container" class="hidden aspect-video w-full rounded-md overflow-hidden border border-stone-700/60 bg-black"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-700/60">
+                        <label class="cursor-pointer px-3 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-xs font-medium text-stone-200 transition">
+                            Lokale Videodatei wählen
+                            <input type="file" accept="video/*" onchange="loadLocalVideo(event)" class="hidden">
+                        </label>
+                        <span class="text-xs text-stone-500">MP4 / WebM</span>
+                    </div>
+                    <video id="local-video" controls class="hidden w-full max-h-56 rounded-md bg-black border border-stone-700/60"></video>
+                </div>
+            </section>
+        </div>
+
+        <!-- Compact Selector Bar Below -->
+        <section class="bg-[#262421] rounded-lg border border-stone-700/60 p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-1.5 bg-[#312e2b] p-1 rounded-md border border-stone-700/50 flex-wrap">
+                    <button type="button" id="filter-all" onclick="setListFilter('all')" class="px-3 py-1 rounded text-xs font-semibold bg-[#3d3a36] text-white transition">
+                        Alle (22)
+                    </button>
+                    <button type="button" id="filter-openings" onclick="setListFilter('openings')" class="px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition">
+                        Eröffnungen
+                    </button>
+                    <button type="button" id="filter-gambits" onclick="setListFilter('gambits')" class="px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition">
+                        Gambits
+                    </button>
+                    <button type="button" id="filter-w" onclick="setListFilter('w')" class="px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition">
+                        Weiß
+                    </button>
+                    <button type="button" id="filter-b" onclick="setListFilter('b')" class="px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition">
+                        Schwarz
+                    </button>
+                </div>
+
+                <input id="search-input" type="search" aria-label="Lektion suchen" oninput="renderLessonSelector()" placeholder="Eröffnung oder Gambit suchen..." class="w-full md:w-64 bg-[#312e2b] border border-stone-700 rounded-md px-3 py-1.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-[#81b64c]">
+            </div>
+
+            <div id="lesson-selector-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+        </section>
+
+    </main>
+
+    <footer class="max-w-6xl w-full mx-auto px-4 pb-6 text-[11px] text-stone-500 flex flex-wrap gap-x-3 gap-y-1 justify-center">
+        <span>chess.n9 · MIT-Lizenz</span>
+        <span>Schachregeln: chess.js (BSD-2)</span>
+        <span>Figuren: Cburnett (Wikimedia Commons)</span>
+    </footer>
+
+
+<script src="vendor/chess.js"></script>
+<script src="assets/pieces.js"></script>
+<script src="assets/lessons.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
