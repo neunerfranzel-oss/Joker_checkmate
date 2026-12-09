@@ -72,7 +72,16 @@
     let legalTargets = [];
     let hintMove = null;
     let listFilter = 'all';
-    let pendingTimer = null;
+    let pendingTimer = null;    // ausstehender Buchzug des Gegners
+    let busy = false;           // Bot denkt / Coach analysiert
+    let gameToken = 0;          // wird bei Reset/Zurück erhöht → veraltete Async-Antworten verwerfen
+    let offBook = false;        // Lektion verlassen (eigene Variante)
+    let coachPending = null;    // Coach wartet auf deine Entscheidung
+
+    const SETTINGS_KEY = 'chess_n9_settings_v1';
+    let botElo = 800;
+    let coachOn = true;
+    let coachElo = 1500;
 
     let vidStep = 0;
     let vidTimer = null;
@@ -110,6 +119,11 @@
     function clearPending() {
         clearTimeout(pendingTimer);
         pendingTimer = null;
+        gameToken++;
+        busy = false;
+        coachPending = null;
+        const alert = document.getElementById('coach-alert');
+        if (alert) alert.classList.add('hidden');
     }
 
     function setMoveBadge(label, styleType) {
@@ -288,6 +302,7 @@
         $('yt-input').value = '';
 
         vidStep = 0;
+        renderLessonVideos();
         updateProgress();
         renderLessonSelector();
         resetLessonBoard();
@@ -297,7 +312,8 @@
     function previewMoveOnBoard(targetIdx) {
         clearPending();
         isAiMode = false;
-        hideAiControls();
+        offBook = false;
+        showLessonUi();
         chess.reset();
         for (let i = 0; i <= targetIdx; i++) chess.move(currentLesson.moves[i].san);
         stepIndex = targetIdx + 1;
@@ -309,23 +325,237 @@
         refreshBoardUi();
         updatePracticeProgress();
         updatePracticeText(stepIndex >= currentLesson.moves.length
-            ? `${item.note} Ende der Hauptlinie – „Reset“ zum Üben oder gegen die KI weiterspielen.`
+            ? `${item.note} Ende der Hauptlinie – „Reset“ zum Üben oder gegen einen Bot weiterspielen.`
             : item.note);
     }
 
     /* ========================================================================
-     * 6. ÜBEN (HAUPTLINIE) & KI-MODUS
+     * 6. ÜBEN (HAUPTLINIE), BOTS & COACH
      * ===================================================================== */
-    function hideAiControls() {
-        $('ai-level-row').classList.add('hidden');
-        $('ai-level-row').classList.remove('flex');
+    const BOT_ELOS = Array.from({ length: 30 }, (_, i) => (i + 1) * 100);   // 100 … 3000
+    const botEngine = new ChessEngine.UciEngine();     // spielt mit begrenzter Stärke
+    const coachEngine = new ChessEngine.UciEngine();   // analysiert mit voller Stärke
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    function botName(elo) {
+        return `Bot ${elo / 100} (${elo} Elo)`;
+    }
+
+    function setEngineStatus(text) {
+        $('engine-status').textContent = text;
+    }
+
+    function watchEngine(engine) {
+        engine.init()
+            .then(() => setEngineStatus('Engine: Stockfish 18 lite bereit'))
+            .catch(() => setEngineStatus('Engine nicht verfügbar – eingebaute Ersatz-KI aktiv'));
+    }
+
+    /**
+     * Stärkeprofil eines Bots.
+     * Ab 1400 Elo: Stockfish mit offizieller Elo-Begrenzung (UCI_Elo).
+     * Darunter: niedrigste Stockfish-Stufen plus gezielt eingestreute Zufallszüge,
+     * damit z. B. Bot 1 (100 Elo) wirklich wie ein Anfänger spielt.
+     */
+    function botProfile(elo) {
+        if (elo >= 1400) {
+            return {
+                randomRate: 0,
+                options: [['UCI_LimitStrength', 'true'], ['UCI_Elo', elo]],
+                go: `movetime ${300 + Math.round((elo / 3000) * 700)}`,
+                fallbackDepth: elo >= 2200 ? 3 : 2
+            };
+        }
+        const t = (1400 - elo) / 1300;                    // 1 bei 100 Elo … 0.08 bei 1300 Elo
+        return {
+            randomRate: 0.75 * t,
+            options: [['UCI_LimitStrength', 'false'], ['Skill Level', Math.max(0, Math.round(((elo - 100) / 1300) * 5))]],
+            go: `depth ${1 + Math.floor((elo - 100) / 325)}`,
+            fallbackDepth: elo >= 800 ? 2 : 1
+        };
+    }
+
+    function uciToMove(uci) {
+        return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length > 4 ? uci[4] : undefined };
+    }
+
+    async function chooseBotMove(fen, elo) {
+        const profile = botProfile(elo);
+        const legal = chess.moves({ verbose: true });
+        if (Math.random() < profile.randomRate) {
+            const m = legal[Math.floor(Math.random() * legal.length)];
+            return { from: m.from, to: m.to, promotion: m.promotion };
+        }
+        try {
+            const res = await botEngine.search(fen, { options: profile.options, go: profile.go });
+            if (res.bestmove) return uciToMove(res.bestmove);
+        } catch (e) { /* Engine nicht verfügbar → Ersatz-KI */ }
+        return pickAiMove(profile.fallbackDepth);
+    }
+
+    /** Der Bot zieht, falls er am Zug ist. Abbruchsicher über gameToken. */
+    async function botTurn() {
+        if (!isAiMode || chess.game_over() || chess.turn() === playerColor || busy || coachPending) return;
+        const token = gameToken;
+        busy = true;
+        updatePracticeText(`${botName(botElo)} überlegt...`);
+        const started = Date.now();
+        let mv = null;
+        try {
+            mv = await chooseBotMove(chess.fen(), botElo);
+        } catch (e) {
+            mv = null;
+        }
+        await sleep(Math.max(0, 350 - (Date.now() - started)));
+        if (token !== gameToken) return;
+        busy = false;
+        let res = mv ? chess.move(mv) : null;
+        if (!res) {
+            const legal = chess.moves();
+            if (!legal.length) return;
+            res = chess.move(legal[Math.floor(Math.random() * legal.length)]);
+        }
+        playTone(res.captured ? 'capture' : 'move');
+        refreshBoardUi();
+        if (!checkEnd()) updatePracticeText(`${botName(botElo)} spielte ${toDeSan(res.san)}. Du bist am Zug.`);
+    }
+
+    /* ---------- Coach ---------- */
+
+    /** Ab welchem Verlust (Centipawns) meldet sich der Coach? 100 Elo: nur grobe Fehler, 3000 Elo: auch Feinheiten. */
+    function coachThreshold(elo) {
+        return Math.round(350 - ((elo - 100) / 2900) * 320);   // 350 … 30
+    }
+
+    function coachDepth(elo) {
+        return 6 + Math.round(((elo - 100) / 2900) * 8);          // 6 … 14 Halbzüge
+    }
+
+    function updateCoachHint() {
+        const hint = $('coach-level-hint');
+        if (!coachOn) {
+            hint.textContent = 'Coach ist aus: keine Hinweise, der Bot antwortet sofort.';
+            return;
+        }
+        hint.textContent = `Coach ${coachElo} Elo: meldet sich ab ca. ${(coachThreshold(coachElo) / 100).toFixed(1)} Bauern Verlust ` +
+            `und rechnet ${coachDepth(coachElo)} Halbzüge tief. Er erinnert nur – du entscheidest.`;
+    }
+
+    function classifyLoss(loss) {
+        if (loss <= 15) return { label: '★ BESTER ZUG', style: 'good' };
+        if (loss <= 40) return { label: '✓ AUSGEZEICHNET', style: 'good' };
+        if (loss <= 80) return { label: '● GUT', style: 'info' };
+        if (loss <= 180) return { label: '?! UNGENAUIGKEIT', style: 'mistake' };
+        if (loss <= 350) return { label: '? FEHLER', style: 'mistake' };
+        return { label: '?? GROBER FEHLER', style: 'mistake' };
+    }
+
+    const clampScore = s => Math.max(-2000, Math.min(2000, s));
+
+    /**
+     * Bewertet den gespielten Zug: Verlust in Centipawns gegenüber dem besten Zug.
+     * Nutzt Stockfish; ohne Engine die eingebaute Bewertung.
+     */
+    async function analyseMove(fenBefore, playedSan) {
+        const before = new Chess(fenBefore);
+        const played = before.move(playedSan);
+        const playedUci = played.from + played.to + (played.promotion || '');
+        const fenAfter = before.fen();
+        const opts = { options: [['UCI_LimitStrength', 'false'], ['Skill Level', 20]], go: `depth ${coachDepth(coachElo)}` };
+
+        try {
+            const r1 = await coachEngine.search(fenBefore, opts);
+            if (!r1.bestmove || !r1.lines.length) throw new Error('keine Analyse');
+            const best = clampScore(r1.lines[0].score);
+            const bestSan = new Chess(fenBefore).move(uciToMove(r1.bestmove)).san;
+            if (r1.bestmove === playedUci) return { loss: 0, bestSan, bestUci: r1.bestmove };
+
+            let playedScore;
+            if (before.in_checkmate()) playedScore = 2000;
+            else if (before.game_over()) playedScore = 0;
+            else {
+                const r2 = await coachEngine.search(fenAfter, opts);
+                playedScore = r2.lines.length ? -clampScore(r2.lines[0].score) : 0;
+            }
+            return { loss: Math.max(0, best - playedScore), bestSan, bestUci: r1.bestmove };
+        } catch (e) {
+            // Ersatz: eingebaute Bewertung (1 Halbzug Gegenantwort)
+            const pos = new Chess(fenBefore);
+            const color = pos.turn();
+            let bestVal = -Infinity;
+            let bestSan = null;
+            let playedVal = -Infinity;
+            for (const m of pos.moves()) {
+                pos.move(m);
+                const v = scoreAfterReply(pos, color);
+                pos.undo();
+                if (v > bestVal) { bestVal = v; bestSan = m; }
+                if (m === playedSan) playedVal = v;
+            }
+            return { loss: Math.max(0, bestVal - playedVal), bestSan, bestUci: null };
+        }
+    }
+
+    function showCoachAlert(text, onContinue) {
+        coachPending = { onContinue };
+        $('coach-alert-text').textContent = text;
+        $('coach-alert').classList.remove('hidden');
+        updatePracticeText('Der Coach hat einen Hinweis für dich.');
+    }
+
+    function hideCoachAlert() {
+        coachPending = null;
+        $('coach-alert').classList.add('hidden');
+    }
+
+    function coachContinue() {
+        const pending = coachPending;
+        hideCoachAlert();
+        if (pending && pending.onContinue) pending.onContinue();
+    }
+
+    function coachTakeBack() {
+        if (!coachPending) return;
+        hideCoachAlert();
+        gameToken++;
+        busy = false;
+        chess.undo();
+        hintMove = null;
+        syncLessonState();
+        setMoveBadge('↺ ZURÜCKGENOMMEN', 'info');
+        refreshBoardUi();
+        updatePracticeText('Zug zurückgenommen – du bist wieder am Zug.');
+    }
+
+    /** Nach Zurücknehmen: Ist die Stellung wieder auf der Hauptlinie, geht es im Lernmodus weiter. */
+    function syncLessonState() {
+        if (!offBook) return;
+        const hist = chess.history();
+        const main = currentLesson.moves.map(m => m.san);
+        if (hist.length <= main.length && hist.every((san, i) => san === main[i])) {
+            offBook = false;
+            isAiMode = false;
+            stepIndex = hist.length;
+            showLessonUi();
+            updatePracticeProgress();
+        }
+    }
+
+    /* ---------- Modi ---------- */
+
+    function showLessonUi() {
         $('practice-mode-tag').textContent = 'Lernmodus';
-        $('btn-hint').disabled = false;
+    }
+
+    function showBotUi(label) {
+        $('practice-mode-tag').textContent = label || `Gegen ${botName(botElo)}`;
+        $('practice-progress').textContent = offBook ? 'Eigene Variante' : 'Freies Spiel';
     }
 
     function resetLessonBoard() {
         clearPending();
         isAiMode = false;
+        offBook = false;
         playerColor = currentLesson.color;
         orientation = currentLesson.color;
         chess.reset();
@@ -335,7 +565,7 @@
         hintMove = null;
 
         $('practice-complete-box').classList.add('hidden');
-        hideAiControls();
+        showLessonUi();
         setMoveBadge('★ BUCHZUG', 'good');
         refreshBoardUi();
         updatePracticeProgress();
@@ -348,13 +578,16 @@
         }
     }
 
-    /** Zieht den Gegnerzug der Hauptlinie nach, falls der Gegner am Zug ist (z. B. nach Vorschau/Zurück). */
+    /** Lässt den Gegner ziehen, falls er am Zug ist (Lernmodus: Buchzug, sonst Bot). */
     function scheduleOpponentIfNeeded() {
-        if (isAiMode || pendingTimer) return;
-        if (stepIndex >= currentLesson.moves.length) return;
-        if (chess.turn() !== playerColor) {
-            pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
+        if (pendingTimer || busy || coachPending || chess.game_over()) return;
+        if (chess.turn() === playerColor) return;
+        if (isAiMode) {
+            botTurn();
+            return;
         }
+        if (stepIndex >= currentLesson.moves.length) return;
+        pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
     }
 
     function playOpponentStep() {
@@ -381,32 +614,47 @@
         updateProgress();
         renderLessonSelector();
         setMoveBadge('★ LINIE GEMEISTERT', 'good');
-        updatePracticeText('Zugfolge abgeschlossen. Du kannst jetzt gegen die KI weiterspielen oder erneut üben.');
+        updatePracticeText('Zugfolge abgeschlossen. Du kannst jetzt gegen einen Bot weiterspielen oder erneut üben.');
         $('practice-complete-box').classList.remove('hidden');
     }
 
+    /** Ab der aktuellen Stellung gegen den gewählten Bot weiterspielen. */
     function startAiContinuation() {
         clearPending();
         isAiMode = true;
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
-        $('ai-level-row').classList.remove('hidden');
-        $('ai-level-row').classList.add('flex');
-        $('practice-mode-tag').textContent = 'Gegen KI';
-        $('practice-progress').textContent = 'Freies Spiel';
-        $('btn-hint').disabled = true;
+        showBotUi();
         setMoveBadge('● FREIES SPIEL', 'info');
         hintMove = null;
         renderBoard();
         updateTurnLabels();
+        watchEngine(botEngine);
 
         if (checkEnd()) return;
-        if (chess.turn() !== playerColor) {
-            updatePracticeText('Die KI ist am Zug...');
-            runAiTurn();
-        } else {
-            updatePracticeText('Du spielst jetzt gegen die KI weiter.');
-        }
+        if (chess.turn() !== playerColor) botTurn();
+        else updatePracticeText(`Du spielst jetzt gegen ${botName(botElo)} weiter.`);
+    }
+
+    /** Neue Partie ab Grundstellung; du spielst die Farbe, die unten steht. */
+    function startNewBotGame() {
+        clearPending();
+        chess.reset();
+        isAiMode = true;
+        offBook = false;
+        stepIndex = 0;
+        playerColor = orientation;
+        selectedSquare = null;
+        legalTargets = [];
+        hintMove = null;
+        setCardTab('practice');
+        $('practice-complete-box').classList.add('hidden');
+        showBotUi();
+        setMoveBadge('● NEUE PARTIE', 'info');
+        refreshBoardUi();
+        watchEngine(botEngine);
+        if (playerColor === 'b') botTurn();
+        else updatePracticeText(`Neue Partie gegen ${botName(botElo)} – du spielst Weiß.`);
     }
 
     /* ========================================================================
@@ -414,7 +662,7 @@
      * ===================================================================== */
     /** Darf der Lernende gerade eine Figur dieser Farbe bewegen? */
     function canPlayerMove(pieceColor) {
-        if (chess.game_over() || pendingTimer) return false;
+        if (chess.game_over() || pendingTimer || busy || coachPending) return false;
         if (chess.turn() !== playerColor) return false;
         if (pieceColor && pieceColor !== playerColor) return false;
         if (!isAiMode && stepIndex >= currentLesson.moves.length) return false;
@@ -553,25 +801,6 @@
         return worst;
     }
 
-    function classifyPlayerMove(san) {
-        const color = chess.turn();
-        let best = -Infinity;
-        let played = -Infinity;
-        for (const m of chess.moves()) {
-            chess.move(m);
-            const val = scoreAfterReply(chess, color);
-            chess.undo();
-            if (val > best) best = val;
-            if (m === san) played = val;
-        }
-        const loss = best - played;
-        if (loss <= 10) return { label: '★ BESTER ZUG', style: 'good' };
-        if (loss <= 50) return { label: '✓ AUSGEZEICHNET', style: 'good' };
-        if (loss <= 120) return { label: '● GUT', style: 'info' };
-        if (loss <= 280) return { label: '? UNGENAUIGKEIT', style: 'mistake' };
-        return { label: '?? FEHLER', style: 'mistake' };
-    }
-
     function tryMove(from, to, promo = null) {
         const piece = chess.get(from);
         const needsPromo = piece && piece.type === 'p' &&
@@ -596,49 +825,108 @@
             return;
         }
 
+        const fenBefore = chess.fen();
+
         if (!isAiMode) {
             const expected = currentLesson.moves[stepIndex];
             if (!expected) {
                 renderBoard();
                 return;
             }
-            if (candidate.san !== expected.san) {
-                playTone('wrong');
-                setMoveBadge('? NICHT DIE HAUPTLINIE', 'mistake');
-                renderBoard();
-                updatePracticeText(`„${toDeSan(candidate.san)}“ passt hier nicht zur Hauptlinie. Versuche es nochmal oder klicke auf Tipp.`);
+
+            if (candidate.san === expected.san) {
+                const moveObj = chess.move(candidate.san);
+                hintMove = null;
+                playTone(moveObj.captured ? 'capture' : 'move');
+                stepIndex++;
+                setBookBadge(expected);
+                refreshBoardUi();
+                updatePracticeProgress();
+                if (stepIndex >= currentLesson.moves.length) {
+                    completeLesson();
+                } else {
+                    updatePracticeText(`${expected.note} Der Gegner antwortet...`);
+                    pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
+                }
                 return;
             }
 
+            // Abweichung: Der Zug wird gespielt – der Coach erinnert nur an die Hauptlinie.
             const moveObj = chess.move(candidate.san);
             hintMove = null;
             playTone(moveObj.captured ? 'capture' : 'move');
-            stepIndex++;
-            setBookBadge(expected);
+            offBook = true;
+            isAiMode = true;
+            showBotUi('Abseits der Hauptlinie');
+            setMoveBadge('? NICHT DIE HAUPTLINIE', 'mistake');
             refreshBoardUi();
-            updatePracticeProgress();
-
-            if (stepIndex >= currentLesson.moves.length) {
-                completeLesson();
-            } else {
-                updatePracticeText(`${expected.note} Der Gegner antwortet...`);
-                pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
-            }
+            if (checkEnd()) return;
+            remindMainLine(fenBefore, moveObj, expected);
             return;
         }
 
-        // KI-Modus: Zug bewerten, dann ausführen.
-        const badgeInfo = classifyPlayerMove(candidate.san);
+        // Freies Spiel gegen Bot
         const moveObj = chess.move(candidate.san);
         hintMove = null;
-        setMoveBadge(badgeInfo.label, badgeInfo.style);
         playTone(moveObj.captured ? 'capture' : 'move');
         refreshBoardUi();
+        if (checkEnd()) return;
+        reviewMoveThenBot(fenBefore, moveObj);
+    }
 
-        if (!checkEnd()) {
-            updatePracticeText('Die KI überlegt...');
-            runAiTurn();
+    /** Lernmodus: Erinnerung an die Hauptlinie (plus Engine-Einschätzung, falls Coach aktiv). */
+    async function remindMainLine(fenBefore, moveObj, expected) {
+        const reminder = `Erinnerung: In der Hauptlinie spielt man hier ${toDeSan(expected.san)} – ${expected.note.replace(/[.!]\s*$/, '')}`;
+        if (!coachOn) {
+            updatePracticeText(`Du hast die Hauptlinie verlassen (sie ginge mit ${toDeSan(expected.san)} weiter). ${botName(botElo)} übernimmt.`);
+            watchEngine(botEngine);
+            botTurn();
+            return;
         }
+        const token = gameToken;
+        busy = true;
+        updatePracticeText('Coach prüft deinen Zug...');
+        watchEngine(coachEngine);
+        const res = await analyseMove(fenBefore, moveObj.san);
+        if (token !== gameToken) return;
+        busy = false;
+        let verdict = '';
+        if (res) {
+            verdict = res.loss < coachThreshold(coachElo)
+                ? ' Laut Engine ist dein Zug aber spielbar.'
+                : ` Laut Engine verlierst du damit etwa ${(res.loss / 100).toFixed(1)} Bauern.`;
+        }
+        showCoachAlert(`${reminder}.${verdict} Zurücknehmen oder mit eigener Variante gegen ${botName(botElo)} weiterspielen?`,
+            () => { watchEngine(botEngine); botTurn(); });
+    }
+
+    /** Bot-Modus: Coach prüft den Zug; bei einem Fehler erinnert er, ansonsten zieht der Bot. */
+    async function reviewMoveThenBot(fenBefore, moveObj) {
+        if (!coachOn) {
+            setMoveBadge('● GESPIELT', 'info');
+            botTurn();
+            return;
+        }
+        const token = gameToken;
+        busy = true;
+        updatePracticeText('Coach prüft deinen Zug...');
+        watchEngine(coachEngine);
+        const res = await analyseMove(fenBefore, moveObj.san);
+        if (token !== gameToken) return;
+        busy = false;
+        const verdict = classifyLoss(res.loss);
+        const warn = res.loss >= coachThreshold(coachElo) && res.bestSan && res.bestSan !== moveObj.san;
+        // Meldet sich der Coach, zeigt das Badge mindestens „Ungenauigkeit“ (sonst widersprüchlich).
+        if (warn && verdict.style !== 'mistake') setMoveBadge('?! UNGENAUIGKEIT', 'mistake');
+        else setMoveBadge(verdict.label, verdict.style);
+        if (warn) {
+            showCoachAlert(
+                `Achtung: ${toDeSan(moveObj.san)} kostet etwa ${(res.loss / 100).toFixed(1)} Bauern. ` +
+                `Besser wäre ${toDeSan(res.bestSan)}. Du kannst zurücknehmen oder trotzdem weiterspielen.`,
+                () => botTurn());
+            return;
+        }
+        botTurn();
     }
 
     function showPromotionModal(from, to, color) {
@@ -662,17 +950,45 @@
         modal.classList.remove('hidden');
     }
 
-    function showHint() {
-        if (isAiMode) return;
-        const expected = currentLesson.moves[stepIndex];
-        if (!expected || chess.turn() !== playerColor) return;
-        const match = chess.moves({ verbose: true }).find(m => m.san === expected.san);
-        if (match) {
-            hintMove = { from: match.from, to: match.to };
-            setMoveBadge('💡 TIPP', 'info');
-            renderBoard();
-            updatePracticeText(`Tipp: Ziehe von ${match.from} nach ${match.to} (${toDeSan(expected.san)}).`);
+    async function showHint() {
+        if (!canPlayerMove()) return;
+        if (!isAiMode) {
+            const expected = currentLesson.moves[stepIndex];
+            if (!expected) return;
+            const match = chess.moves({ verbose: true }).find(m => m.san === expected.san);
+            if (match) {
+                hintMove = { from: match.from, to: match.to };
+                setMoveBadge('💡 TIPP', 'info');
+                renderBoard();
+                updatePracticeText(`Tipp: Ziehe von ${match.from} nach ${match.to} (${toDeSan(expected.san)}).`);
+            }
+            return;
         }
+        // Bot-Modus: Coach-Engine schlägt den besten Zug vor.
+        const token = gameToken;
+        busy = true;
+        updatePracticeText('Coach sucht einen guten Zug...');
+        watchEngine(coachEngine);
+        let move = null;
+        try {
+            const res = await coachEngine.search(chess.fen(), {
+                options: [['UCI_LimitStrength', 'false'], ['Skill Level', 20]],
+                go: `depth ${coachDepth(coachElo)}`
+            });
+            if (res.bestmove) move = uciToMove(res.bestmove);
+        } catch (e) {
+            const san = pickAiMove(2);
+            const v = san && chess.moves({ verbose: true }).find(m => m.san === san);
+            if (v) move = { from: v.from, to: v.to };
+        }
+        if (token !== gameToken) return;
+        busy = false;
+        if (!move) return;
+        const v = chess.moves({ verbose: true }).find(m => m.from === move.from && m.to === move.to);
+        hintMove = { from: move.from, to: move.to };
+        setMoveBadge('💡 TIPP', 'info');
+        renderBoard();
+        updatePracticeText(`Tipp vom Coach: ${v ? toDeSan(v.san) : move.from + '-' + move.to} (${move.from} → ${move.to}).`);
     }
 
     function undoLastMove() {
@@ -686,9 +1002,13 @@
         // Mindestens einen Halbzug zurück, dann so weit, bis der Lernende wieder am Zug ist.
         do {
             chess.undo();
-            if (!isAiMode && stepIndex > 0) stepIndex--;
         } while (chess.history().length > 0 && chess.turn() !== playerColor);
 
+        if (isAiMode) {
+            syncLessonState();
+        } else {
+            stepIndex = chess.history().length;
+        }
         if (!isAiMode) {
             $('practice-complete-box').classList.add('hidden');
             updatePracticeProgress();
@@ -696,10 +1016,8 @@
         }
         updatePracticeText('Zug zurückgenommen.');
         refreshBoardUi();
-
-        // Beim Schwarz-Training steht nach dem Zurücknehmen evtl. wieder Weiß am Zug.
-        if (!isAiMode) scheduleOpponentIfNeeded();
-        else if (chess.turn() !== playerColor && !chess.game_over()) runAiTurn();
+        // Beim Schwarz-Training steht nach dem Zurücknehmen evtl. wieder Weiss am Zug.
+        scheduleOpponentIfNeeded();
     }
 
     function flipBoard() {
@@ -863,21 +1181,6 @@
         return chosen;
     }
 
-    function runAiTurn() {
-        const depth = parseInt($('ai-strength').value || '2', 10);
-        clearPending();
-        pendingTimer = setTimeout(() => {
-            pendingTimer = null;
-            if (!isAiMode || chess.game_over() || chess.turn() === playerColor) return;
-            const chosen = pickAiMove(depth);
-            if (!chosen) return;
-            const mv = chess.move(chosen);
-            playTone(mv.captured ? 'capture' : 'move');
-            refreshBoardUi();
-            if (!checkEnd()) updatePracticeText(`KI spielte ${toDeSan(mv.san)}. Du bist am Zug.`);
-        }, AI_DELAY_MS);
-    }
-
     function checkEnd() {
         if (!chess.game_over()) return false;
         playTone('done');
@@ -983,6 +1286,83 @@
         }, 1200);
     }
 
+    /* ---------- Erklärvideos (ChessPage1) ---------- */
+    function formatTime(sec) {
+        return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    }
+
+    function renderLessonVideos() {
+        const box = $('lesson-videos');
+        const player = $('lesson-video-player');
+        box.innerHTML = '';
+        player.innerHTML = '';
+        player.classList.add('hidden');
+        const videos = currentLesson.videos || [];
+
+        if (!videos.length) {
+            const p = document.createElement('p');
+            p.className = 'text-xs text-stone-400 leading-relaxed';
+            p.textContent = `Zu „${currentLesson.name}“ hat ${CHANNEL.name} (noch) kein eigenes Erklärvideo. `;
+            const a = document.createElement('a');
+            a.href = CHANNEL.searchUrl(currentLesson.name);
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'font-semibold text-[#81b64c] hover:underline';
+            a.textContent = 'Auf dem Kanal suchen ↗';
+            p.appendChild(a);
+            box.appendChild(p);
+            return;
+        }
+
+        videos.forEach(v => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 transition flex items-center gap-2.5';
+            btn.onclick = () => playLessonVideo(v);
+            const icon = document.createElement('span');
+            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#81b64c] text-[#262421] font-bold flex items-center justify-center';
+            icon.textContent = '▶';
+            const text = document.createElement('span');
+            text.className = 'min-w-0';
+            const title = document.createElement('span');
+            title.className = 'block text-xs font-semibold text-white truncate';
+            title.textContent = v.title;
+            const meta = document.createElement('span');
+            meta.className = 'block text-[11px] text-stone-400';
+            meta.textContent = `${CHANNEL.name} · ${v.lang === 'de' ? 'Deutsch' : 'Englisch'}${v.start ? ` · ab ${formatTime(v.start)}` : ''}`;
+            text.append(title, meta);
+            btn.append(icon, text);
+            const ext = document.createElement('a');
+            ext.href = `https://www.youtube.com/watch?v=${v.id}${v.start ? `&t=${v.start}s` : ''}`;
+            ext.target = '_blank';
+            ext.rel = 'noopener noreferrer';
+            ext.title = 'Auf YouTube öffnen';
+            ext.setAttribute('aria-label', `${v.title} auf YouTube öffnen`);
+            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-xs text-[#81b64c]';
+            ext.textContent = '↗';
+            row.append(btn, ext);
+            box.appendChild(row);
+        });
+    }
+
+    /** Lädt das Video erst auf Klick (datenschutzfreundlich, youtube-nocookie.com). */
+    function playLessonVideo(v) {
+        if (!/^[A-Za-z0-9_-]{11}$/.test(v.id)) return;
+        const player = $('lesson-video-player');
+        player.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.className = 'w-full h-full';
+        iframe.src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0${v.start ? `&start=${v.start}` : ''}`;
+        iframe.title = v.title;
+        iframe.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.allowFullscreen = true;
+        player.appendChild(iframe);
+        player.classList.remove('hidden');
+    }
+
     /** Liefert die 11-stellige Video-ID oder null. Nur gültige ID-Zeichen werden akzeptiert. */
     function parseYouTubeId(input) {
         const s = (input || '').trim();
@@ -1045,6 +1425,7 @@
         selectMode, setListFilter, renderLessonSelector, setCardTab,
         openRepoModal, closeRepoModal, toggleSound,
         undoLastMove, resetLessonBoard, flipBoard, showHint, startAiContinuation,
+        startNewBotGame, coachContinue, coachTakeBack,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
     });
 
@@ -1061,6 +1442,50 @@
         if (e.key === 'Enter') loadYouTubeEmbed();
     });
 
+    /* ---------- Einstellungen (Bot & Coach) ---------- */
+    function loadSettings() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+            if (BOT_ELOS.includes(raw.botElo)) botElo = raw.botElo;
+            if (BOT_ELOS.includes(raw.coachElo)) coachElo = raw.coachElo;
+            if (typeof raw.coachOn === 'boolean') coachOn = raw.coachOn;
+        } catch (e) { /* Standardwerte */ }
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({ botElo, coachOn, coachElo }));
+        } catch (e) { /* ignorieren */ }
+    }
+
+    function initSettingsUi() {
+        loadSettings();
+        const botSel = $('bot-elo');
+        const coachSel = $('coach-elo');
+        BOT_ELOS.forEach(elo => {
+            botSel.add(new Option(botName(elo), elo, false, elo === botElo));
+            coachSel.add(new Option(`${elo} Elo`, elo, false, elo === coachElo));
+        });
+        $('coach-on').checked = coachOn;
+        botSel.addEventListener('change', () => {
+            botElo = parseInt(botSel.value, 10);
+            saveSettings();
+            if (isAiMode) showBotUi(offBook ? 'Abseits der Hauptlinie' : undefined);
+        });
+        coachSel.addEventListener('change', () => {
+            coachElo = parseInt(coachSel.value, 10);
+            saveSettings();
+            updateCoachHint();
+        });
+        $('coach-on').addEventListener('change', e => {
+            coachOn = e.target.checked;
+            saveSettings();
+            updateCoachHint();
+        });
+        updateCoachHint();
+    }
+
+    initSettingsUi();
     $('total-count').textContent = LESSONS.length;
     $('filter-all').textContent = `Alle (${LESSONS.length})`;
     loadLesson(LESSONS[0].id);

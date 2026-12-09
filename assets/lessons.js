@@ -466,4 +466,60 @@ const LESSONS = [
     }
 ];
 
-if (typeof module !== 'undefined') module.exports = { LESSONS };
+/**
+ * Erklärvideos des YouTube-Kanals ChessPage1 (https://www.youtube.com/@chesspage1real).
+ * Nur Videos, die die jeweilige Eröffnung nachweislich behandeln (Titel bzw. Kapitel geprüft).
+ * start = Startzeit in Sekunden (Kapitelbeginn), lang = Sprache des Videos.
+ * Lektionen ohne passendes Video zeigen stattdessen eine Kanalsuche.
+ */
+const CHANNEL = {
+    name: 'ChessPage1',
+    url: 'https://www.youtube.com/@chesspage1real',
+    searchUrl: q => `https://www.youtube.com/@chesspage1real/search?query=${encodeURIComponent(q)}`
+};
+
+const LESSON_VIDEOS = {
+    // Gambits
+    evans_gambit: [
+        { id: 'SbezffGhdV4', start: 27, lang: 'en', title: 'Learn the Perfect Opening invented by AI (Evans-Gambit)' },
+        { id: 'uuYvBmYqONw', start: 0, lang: 'en', title: 'Anyone can DOMINATE: Best Openings (Kapitel „The Evans Gambit“)' }
+    ],
+    latvian_gambit: [
+        { id: 'BDpzZtV8XyE', start: 433, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz (Kapitel „Latvian Gambit“)' }
+    ],
+    // Eröffnungen
+    vienna_game: [
+        { id: '4wX14c3obCQ', start: 0, lang: 'de', title: 'Lerne das Wiener Gambit in 9 Minuten' }
+    ],
+    queens_gambit: [
+        { id: 'lwPRqMI5YZI', start: 0, lang: 'en', title: 'How to Play The Queen’s Gambit' }
+    ],
+    ruy_lopez: [
+        { id: 'csJKauwbYFk', start: 0, lang: 'en', title: 'Magnus Carlsen’s favorite Opening: Ruy Lopez' }
+    ],
+    sicilian: [
+        { id: '0iAyyKxh3zc', start: 0, lang: 'de', title: 'DOMINIEREN Sie als Schwarzer mit der Sizilianischen Verteidigung' }
+    ],
+    caro_kann: [
+        { id: '0p_881Nwoo4', start: 0, lang: 'en', title: 'Learn the Caro-Kann in 8 Minutes' }
+    ],
+    french: [
+        { id: 'BDpzZtV8XyE', start: 250, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz (Kapitel „Grunfeld and French“)' }
+    ],
+    kings_indian: [
+        { id: '5XyayUs6J1M', start: 0, lang: 'en', title: 'The ONLY Opening you need as Black (Königsindisch)' }
+    ],
+    london_system: [
+        { id: 'dksvHyyI_Vo', start: 0, lang: 'en', title: 'London System: One Opening against anything' }
+    ],
+    scandinavian: [
+        { id: 'uuYvBmYqONw', start: 211, lang: 'en', title: 'Anyone can DOMINATE: Best Openings (Kapitel „Scandinavian Defense“)' }
+    ],
+    italian: [
+        { id: 'Ra7rMXzUCOI', start: 0, lang: 'de', title: 'Gebratene Leber Attacke (Angriffsvariante der Italienischen Partie)' }
+    ]
+};
+
+LESSONS.forEach(l => { l.videos = LESSON_VIDEOS[l.id] || []; });
+
+if (typeof module !== 'undefined') module.exports = { LESSONS, CHANNEL, LESSON_VIDEOS };

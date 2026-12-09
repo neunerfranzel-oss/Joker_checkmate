@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#262421">
-    <meta name="description" content="chess.n9 – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen und eine eingebaute Schach-KI.">
+    <meta name="description" content="chess.n9 – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>chess.n9 — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="assets/tailwind.css">
@@ -65,16 +65,17 @@
             <div class="space-y-2.5 text-xs sm:text-sm text-stone-300 leading-relaxed">
                 <div class="bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
                     <div class="font-bold text-white mb-1">Projekt &amp; Struktur</div>
-                    <p><strong>chess.n9</strong> ist eine statische Web-App ohne Server, Konto oder Tracking. Sie kombiniert eine kuratierte Datenbank aus <strong>12 Schacheröffnungen</strong> und <strong>10 Gambits</strong> mit einem interaktiven Brett, einem Coach mit Zugbewertungs-Badges, einer Video-/Animationsansicht und einer integrierten Schach-KI.</p>
+                    <p><strong>chess.n9</strong> ist eine statische Web-App ohne Server, Konto oder Tracking. Sie kombiniert eine kuratierte Datenbank aus <strong>12 Schacheröffnungen</strong> und <strong>10 Gambits</strong> mit einem interaktiven Brett, einem Coach mit Zugbewertungs-Badges, einer Video-/Animationsansicht sowie 30 Bots von 100 bis 3000 Elo.</p>
                 </div>
 
                 <div class="bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
                     <div class="font-bold text-[#81b64c] mb-1">Enthaltene Modi &amp; Features</div>
                     <ul class="list-disc list-inside space-y-1 text-stone-300">
                         <li><strong>Erklärung:</strong> Zeigt Idee, Kernidee, wichtige Pläne/Fallen sowie anklickbare Hauptzüge zur direkten Stellungs-Vorschau.</li>
-                        <li><strong>Üben:</strong> Geführtes Nachspielen per Klick oder Drag &amp; Drop (inkl. Bauernumwandlung), Tipp-Button, automatischem Gegnerzug, Zurück/Reset/Brett drehen und nahtlosem Weiterspielen gegen die KI (3 Stärkestufen).</li>
-                        <li><strong>Video:</strong> Animierter Zug-Abspieler auf dem Brett mit Abspielen/Pause/Schrittweise, YouTube-Einbettung/-Suche und lokalem Video (MP4/WebM, bleibt auf deinem Gerät).</li>
-                        <li><strong>Coach-Badges:</strong> Im Lernmodus <span class="font-mono text-white">★ BUCHZUG</span> und <span class="font-mono text-white">⚔️ GAMBIT-OPFER</span>; gegen die KI <span class="font-mono text-white">★ BESTER ZUG</span>, <span class="font-mono text-white">✓ AUSGEZEICHNET</span>, <span class="font-mono text-white">● GUT</span>, <span class="font-mono text-white">? UNGENAUIGKEIT</span> und <span class="font-mono text-white">?? FEHLER</span>.</li>
+                        <li><strong>Üben:</strong> Geführtes Nachspielen per Klick oder Drag &amp; Drop (inkl. Bauernumwandlung), Tipp-Button, automatischem Gegnerzug, Zurück/Reset/Brett drehen und nahtlosem Weiterspielen gegen einen Bot.</li>
+                        <li><strong>Video:</strong> Erklärvideos von ChessPage1 (wo vorhanden), animierter Zug-Abspieler, eigene YouTube-Links und lokale Videos (MP4/WebM, bleiben auf deinem Gerät).</li>
+                        <li><strong>Coach-Badges:</strong> Im Lernmodus <span class="font-mono text-white">★ BUCHZUG</span> und <span class="font-mono text-white">⚔️ GAMBIT-OPFER</span>; gegen Bots <span class="font-mono text-white">★ BESTER ZUG</span>, <span class="font-mono text-white">✓ AUSGEZEICHNET</span>, <span class="font-mono text-white">● GUT</span>, <span class="font-mono text-white">?! UNGENAUIGKEIT</span>, <span class="font-mono text-white">? FEHLER</span> und <span class="font-mono text-white">?? GROBER FEHLER</span>. Weicht dein Zug von der Hauptlinie ab oder ist er laut Engine schwach, erinnert dich der Coach – du entscheidest, ob du zurücknimmst. Das Coach-Niveau (100–3000 Elo) legt fest, ab welcher Fehlergrösse er sich meldet.</li>
+                        <li><strong>Bots:</strong> 30 Gegner von 100 bis 3000 Elo (Stockfish 18 lite; unter 1400 Elo mit gezielt eingebauten Fehlern).</li>
                     </ul>
                 </div>
 
@@ -145,7 +146,7 @@
                             Tipp
                         </button>
                         <button type="button" onclick="startAiContinuation()" class="px-3.5 py-2 rounded-md bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-sm font-bold transition">
-                            Gegen KI weiterspielen
+                            Gegen Bot weiterspielen
                         </button>
                     </div>
                 </div>
@@ -225,13 +226,24 @@
                             <span id="move-badge" class="text-xs font-bold px-2.5 py-0.5 rounded bg-[#81b64c]/20 text-[#81b64c] border border-[#81b64c]/40">★ BUCHZUG</span>
                         </div>
                         <p id="practice-feedback" aria-live="polite" class="text-sm text-stone-200 leading-relaxed">Führe den ersten Zug auf dem Brett aus.</p>
+                        <div id="coach-alert" class="hidden p-3 rounded-md bg-amber-500/10 border border-amber-500/40 space-y-2" role="alert">
+                            <p id="coach-alert-text" class="text-sm text-amber-100 leading-relaxed"></p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="coachTakeBack()" class="px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-[#262421] text-xs font-bold transition">
+                                    Zug zurücknehmen
+                                </button>
+                                <button type="button" onclick="coachContinue()" class="px-3 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-semibold transition">
+                                    Trotzdem weiterspielen
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="practice-complete-box" class="hidden p-3.5 rounded-md bg-[#81b64c]/15 border border-[#81b64c]/40 space-y-2.5">
                         <p class="text-sm font-semibold text-white">Sehr gut! Du hast diese Zugfolge abgeschlossen.</p>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="startAiContinuation()" class="px-3.5 py-2 rounded-md bg-[#81b64c] hover:bg-[#5c8a2e] text-[#262421] text-xs font-bold transition">
-                                Gegen KI weiterspielen
+                                Gegen Bot weiterspielen
                             </button>
                             <button type="button" onclick="resetLessonBoard()" class="px-3.5 py-2 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 text-xs font-semibold transition">
                                 Nochmal üben
@@ -239,13 +251,29 @@
                         </div>
                     </div>
 
-                    <div id="ai-level-row" class="hidden items-center justify-between pt-2 border-t border-stone-700/60 text-xs">
-                        <span class="text-stone-400">KI-Stärke:</span>
-                        <select id="ai-strength" aria-label="KI-Stärke" class="bg-[#312e2b] border border-stone-700 text-stone-200 rounded px-2.5 py-1.5">
-                            <option value="1">Einsteiger (1 Halbzug)</option>
-                            <option value="2" selected>Fortgeschritten (2 Halbzüge)</option>
-                            <option value="3">Stark (3 Halbzüge)</option>
-                        </select>
+                    <!-- Gegner-Bot & Coach -->
+                    <div class="p-3.5 rounded-md bg-[#312e2b] border border-stone-700/60 space-y-3 text-xs">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <label for="bot-elo" class="font-semibold text-stone-300">Gegner-Bot</label>
+                            <select id="bot-elo" class="bg-[#262421] border border-stone-700 text-stone-200 rounded px-2.5 py-1.5"></select>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <label class="flex items-center gap-2 font-semibold text-stone-300 cursor-pointer">
+                                <input id="coach-on" type="checkbox" checked class="accent-[#81b64c] w-4 h-4">
+                                Coach aktiv
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <label for="coach-elo" class="text-stone-400">Coach-Niveau</label>
+                                <select id="coach-elo" class="bg-[#262421] border border-stone-700 text-stone-200 rounded px-2.5 py-1.5"></select>
+                            </div>
+                        </div>
+                        <p id="coach-level-hint" class="text-stone-500 leading-relaxed"></p>
+                        <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-stone-700/60">
+                            <span id="engine-status" class="text-stone-500">Engine: wird bei Bedarf geladen</span>
+                            <button type="button" onclick="startNewBotGame()" class="px-3 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-stone-200 font-semibold transition">
+                                Neue Partie gegen Bot
+                            </button>
+                        </div>
                     </div>
 
                     <div>
@@ -256,6 +284,15 @@
 
                 <!-- Tab 3: Video -->
                 <div id="cpanel-video" class="hidden p-5 space-y-4">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400">Erklärvideo von ChessPage1</h2>
+                            <a id="channel-link" href="https://www.youtube.com/@chesspage1real" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-[#81b64c] hover:underline">Kanal öffnen ↗</a>
+                        </div>
+                        <div id="lesson-videos" class="space-y-2"></div>
+                        <div id="lesson-video-player" class="hidden aspect-video w-full rounded-md overflow-hidden border border-stone-700/60 bg-black"></div>
+                    </div>
+
                     <div class="flex flex-col sm:flex-row gap-4 items-center bg-[#312e2b] p-3.5 rounded-md border border-stone-700/60">
                         <div class="video-board-box shrink-0">
                             <div id="video-grid" class="chess-grid"></div>
@@ -279,7 +316,7 @@
                     </div>
 
                     <div class="space-y-2 pt-1 border-t border-stone-700/60">
-                        <label class="block text-xs font-semibold text-stone-400">YouTube-Video einbetten oder suchen</label>
+                        <label for="yt-input" class="block text-xs font-semibold text-stone-400">Anderes YouTube-Video einbetten oder suchen</label>
                         <div class="flex gap-2 flex-wrap sm:flex-nowrap">
                             <input id="yt-input" type="url" inputmode="url" aria-label="YouTube-Link" placeholder="YouTube-Link oder Video-ID einfügen..." class="flex-1 bg-[#312e2b] border border-stone-700 rounded-md px-3 py-1.5 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-[#81b64c]">
                             <button type="button" onclick="loadYouTubeEmbed()" class="px-3 py-1.5 rounded-md bg-[#3d3a36] hover:bg-[#4a4641] text-xs font-semibold text-white transition">
@@ -336,6 +373,8 @@
     <footer class="max-w-6xl w-full mx-auto px-4 pb-6 text-[11px] text-stone-500 flex flex-wrap gap-x-3 gap-y-1 justify-center">
         <span>chess.n9 · MIT-Lizenz</span>
         <span>Schachregeln: chess.js (BSD-2)</span>
+        <span>Engine: Stockfish 18 (GPLv3)</span>
+        <span>Videos: ChessPage1</span>
         <span>Figuren: Cburnett (Wikimedia Commons)</span>
     </footer>
 
@@ -343,6 +382,7 @@
 <script src="vendor/chess.js"></script>
 <script src="assets/pieces.js"></script>
 <script src="assets/lessons.js"></script>
+<script src="assets/engine.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

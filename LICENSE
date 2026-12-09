@@ -24,5 +24,7 @@ SOFTWARE.
 Drittanbieter-Komponenten (eigene Lizenzen):
 - vendor/chess.js  – chess.js 0.10.3, (c) Jeff Hlywa, BSD-2-Clause
                      (siehe vendor/chess.js.LICENSE)
+- vendor/stockfish/ – Stockfish 18 / Stockfish.js, GPLv3
+                     (siehe vendor/stockfish/LICENSE-GPL-3.0.txt)
 - assets/pieces.js – Schachfiguren „Cburnett“ von Colin M. L. Burnett,
                      Wikimedia Commons, GPLv2+ / BSD / GFDL

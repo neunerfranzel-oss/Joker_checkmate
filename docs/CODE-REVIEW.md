@@ -43,3 +43,10 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - **chess.js 0.10.3** bleibt (stabil, alle Funktionen vorhanden). Ein Upgrade auf 1.x würde die API ändern (`game_over` → `isGameOver` usw.).
 - **Deutsche Rechtschreibung mit „ß“** (wie von Gemini erzeugt) – bei Wunsch auf Schweizer Schreibweise umstellbar.
 - Inhaltliche Vertiefung der Lektionen (längere Theorie, Nebenvarianten) – Datenstruktur ist dafür vorbereitet.
+
+## 5. Erweiterung Dezember 2026: Bots, Coach, Erklärvideos
+
+- **30 Bots (100–3000 Elo):** Stockfish 18 lite als Web Worker (`assets/engine.js`). Ab 1400 Elo offizielle `UCI_Elo`-Begrenzung, darunter niedrigste Stufe plus Zufallszüge. Ersatz-KI, falls die Engine nicht lädt. Asynchrone Antworten werden über einen Spiel-Zähler verworfen, wenn inzwischen zurückgenommen oder neu gestartet wurde.
+- **Coach:** Ein falscher Zug wird nicht mehr abgelehnt, sondern ausgeführt. Der Coach erinnert an die Hauptlinie bzw. nennt den besseren Zug samt Verlust in Bauern. „Zug zurücknehmen“ führt zurück in den Lernmodus, „Trotzdem weiterspielen“ lässt den Bot antworten. Das Coach-Niveau (100–3000 Elo) steuert die Meldeschwelle (3,5 → 0,3 Bauern) und die Rechentiefe (6 → 14 Halbzüge). „Tipp“ funktioniert jetzt auch gegen Bots.
+- **Erklärvideos ChessPage1:** pro Lektion geprüfte Zuordnung mit Kapitel-Startzeit; Einbettung erst auf Klick (youtube-nocookie.com).
+- **Getestet:** 37 Unit-Tests; Browser-Test u. a. für Abweichung → Erinnerung → Zurücknehmen/Weiterspielen, Coach-Warnung bei 1.f3 (Coach 3000), Bot 30 antwortet in ca. 1 s, Einstellungen bleiben nach Neuladen erhalten.

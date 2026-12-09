@@ -4,7 +4,7 @@
 
 ▶ **Live:** <https://neunerfranzel-oss.github.io/Joker_checkmate/>
 
-chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehen, dann geführt nachspielen, danach gegen eine eingebaute Schach-KI weiterspielen.
+chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehen und Erklärvideos schauen, dann geführt nachspielen, danach gegen einen von 30 Bots (100–3000 Elo) weiterspielen – mit einem Coach, der dich auf Fehler aufmerksam macht.
 
 ## Funktionen
 
@@ -12,8 +12,9 @@ chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehe
 |---|---|
 | **Erklärung** | Idee, Kernplan, typische Pläne & Fallen, anklickbare Zugfolge mit Brett-Vorschau |
 | **Üben** | Hauptlinie per Klick oder Drag & Drop nachspielen, Gegnerzüge laufen automatisch, Tipp-Funktion, Zurück/Reset/Brett drehen |
-| **Gegen KI** | Ab jeder Stellung weiterspielen – Minimax mit Alpha-Beta, 3 Stärkestufen, Coach-Bewertung deiner Züge |
-| **Video** | Animierter Zug-Abspieler, YouTube-Suche/-Einbettung (datenschutzfreundlich über youtube-nocookie.com), lokale Videodateien |
+| **Bots** | 30 Gegner von **100 bis 3000 Elo** in 100er-Schritten (Bot 1 = 100 Elo … Bot 30 = 3000 Elo), ab jeder Stellung oder als neue Partie |
+| **Coach** | Erinnert dich bei einem Abweichen von der Hauptlinie oder einem schwachen Zug und zeigt den besseren Zug – **zwingt aber nicht**: du kannst zurücknehmen oder weiterspielen. Coach-Niveau 100–3000 Elo einstellbar, abschaltbar |
+| **Video** | Erklärvideos von [ChessPage1](https://www.youtube.com/@chesspage1real) direkt bei der passenden Lektion (mit Startzeit), animierter Zug-Abspieler, eigene YouTube-Links, lokale Videodateien |
 | **Fortschritt** | „Gelernt“-Status pro Lektion, nur lokal im Browser gespeichert (`localStorage`) |
 
 **Eröffnungen:** Italienisch, Spanisch, Sizilianisch, Französisch, Caro-Kann, Damengambit, Königsindisch, Londoner System, Englisch, Schottisch, Skandinavisch, Wiener Partie
@@ -45,13 +46,15 @@ index.html              Oberfläche (Markup)
 assets/
   app.js                Anwendungslogik (Brett, Übungsmodus, KI, Video)
   lessons.js            Lektionsdatenbank – hier neue Eröffnungen ergänzen
+  engine.js             Anbindung an Stockfish (UCI über Web Worker)
   pieces.js             SVG-Schachfiguren
   app.css               eigene Styles
   tailwind.css          kompiliertes Tailwind-CSS (generiert, wird committet)
   favicon.svg
 vendor/chess.js         Schachregeln (chess.js 0.10.3, lokal statt CDN)
+vendor/stockfish/       Stockfish 18 lite (WebAssembly) + GPLv3-Lizenz
 src/tailwind.input.css  Tailwind-Quelle
-tests/lessons.test.js   prüft alle Zugfolgen gegen die Schachregeln
+tests/                  prüft Zugfolgen, Video-Zuordnungen und den UCI-Parser
 docs/CODE-REVIEW.md     Prüfbericht zur Ursprungsversion
 ```
 
@@ -60,7 +63,7 @@ docs/CODE-REVIEW.md     Prüfbericht zur Ursprungsversion
 ```bash
 npm install          # einmalig (nur für Tailwind und Tests nötig)
 npm run build:css    # nach Änderungen an Klassen in index.html / assets/*.js
-npm test             # prüft alle 22 Lektionen auf legale Züge & Gambit-Markierung
+npm test             # Zugfolgen, Gambit-Markierung, Video-IDs, UCI-Parser
 ```
 
 Die GitHub-Action (`.github/workflows/ci.yml`) führt die Tests bei jedem Push aus und meldet, wenn `assets/tailwind.css` nicht neu gebaut wurde.
@@ -69,9 +72,18 @@ Die GitHub-Action (`.github/workflows/ci.yml`) führt die Tests bei jedem Push a
 
 In `assets/lessons.js` ein Objekt ergänzen. Züge in **englischer SAN** angeben (`Nf3`, `Bc4`, `O-O`) – die Anzeige wird automatisch auf deutsche Notation (`Sf3`, `Lc4`) umgestellt. Den eigentlichen Opferzug eines Gambits mit `sac: true` markieren. Danach `npm test` ausführen.
 
-## Bekannte Grenzen
+## Bots, Coach und Engine
 
-- Die KI bewertet Material und Figurenstellung, kennt aber keine Eröffnungsbibliothek und keine Taktik jenseits ihrer Suchtiefe. Stufe „Stark“ rechnet 3 Halbzüge und kann im Mittelspiel einige Sekunden denken.
+- **Engine:** Stockfish 18 lite (WebAssembly, ca. 7 MB) läuft als Web Worker komplett im Browser. Sie wird erst geladen, wenn du gegen einen Bot spielst oder der Coach gebraucht wird. Ist sie nicht verfügbar, springt eine eingebaute Ersatz-KI ein.
+- **Bots ab 1400 Elo** nutzen die offizielle Stärkebegrenzung von Stockfish (`UCI_Elo`).
+- **Bots unter 1400 Elo:** Stockfish auf niedrigster Stufe plus gezielt eingestreute Zufallszüge (Bot 1: ca. 75 % Zufallszüge, Bot 13: ca. 6 %). Die Elo-Angaben sind hier Richtwerte, keine gemessenen Wertungen.
+- **Coach-Niveau:** Bestimmt, ab welchem Verlust sich der Coach meldet (100 Elo: erst ab ca. 3,5 Bauern, 3000 Elo: schon ab ca. 0,3 Bauern) und wie tief er rechnet (6–14 Halbzüge).
+
+## Erklärvideos (ChessPage1)
+
+Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln (Titel bzw. Videokapitel geprüft), teils mit Startzeit des passenden Kapitels. Für Königsgambit, Schottisches Gambit, Smith-Morra, Budapester, Benko, Englund, Albin, Stafford, Englisch und Schottisch hat der Kanal (Stand Dezember 2026) kein eigenes Video – dort führt ein Link zur Kanalsuche. Neue Videos lassen sich in `assets/lessons.js` unter `LESSON_VIDEOS` eintragen. Die Videos werden nicht im Repo gespeichert, sondern beim Klick über youtube-nocookie.com eingebettet.
+
+## Bekannte Grenzen
 - Drag & Drop funktioniert mit der Maus; auf Touch-Geräten wird per Antippen gezogen (Figur antippen, dann Zielfeld).
 - Die Hauptlinien sind kurze Lernvarianten, keine vollständige Theorie.
 
@@ -79,6 +91,8 @@ In `assets/lessons.js` ein Objekt ergänzen. Züge in **englischer SAN** angeben
 
 - Quellcode: [MIT](LICENSE)
 - [chess.js](https://github.com/jhlywa/chess.js) 0.10.3 © Jeff Hlywa – BSD-2-Clause (`vendor/chess.js.LICENSE`)
+- [Stockfish](https://github.com/official-stockfish/Stockfish) 18 / [Stockfish.js](https://github.com/nmrugg/stockfish.js) – **GPLv3** (`vendor/stockfish/LICENSE-GPL-3.0.txt`). Unverändert übernommen; Quellcode unter den verlinkten Repositories. Die Engine läuft als eigenständiges Programm im Web Worker und kommuniziert nur über UCI-Textbefehle.
+- Erklärvideos: © ChessPage1, eingebettet über YouTube (nicht Teil dieses Repos)
 - Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – GPLv2+ / BSD / GFDL
 
 Ursprünglich mit Google Gemini (Canvas) erstellt, anschliessend überarbeitet und getestet.
