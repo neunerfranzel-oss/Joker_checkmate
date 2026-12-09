@@ -3,10 +3,10 @@
     --bg-main: #312e2b;
     --bg-dark: #262421;
     --bg-surface: #3d3a36;
-    --accent: #81b64c;
-    --accent-dark: #5c8a2e;
-    --light-sq: #ebecd0;
-    --dark-sq: #779556;
+    --accent: #ec4899;
+    --accent-dark: #db2777;
+    --light-sq: #ffffff;
+    --dark-sq: #ee8fb7;
 }
 
 body {
@@ -86,11 +86,15 @@ button:disabled {
 }
 
 .sq.selected {
-    background-color: rgba(246, 246, 105, 0.85) !important;
+    background-color: #f472b6 !important;
 }
 
-.sq.last-move {
-    background-color: rgba(245, 246, 130, 0.55) !important;
+.sq.light.last-move {
+    background-color: #fbcfe8 !important;
+}
+
+.sq.dark.last-move {
+    background-color: #e76fa5 !important;
 }
 
 .sq.in-check {

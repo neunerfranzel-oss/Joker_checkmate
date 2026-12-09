@@ -131,7 +131,7 @@
         badge.textContent = label;
         const styles = {
             gambit: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-            good: 'bg-[#81b64c]/20 text-[#81b64c] border border-[#81b64c]/40',
+            good: 'bg-[#ec4899]/20 text-[#ec4899] border border-[#ec4899]/40',
             mistake: 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
             info: 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
         };
@@ -175,7 +175,7 @@
         $('lesson-status-badge').classList.toggle('hidden', !learnedSet.has(currentLesson.id));
     }
 
-    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#81b64c] text-[#262421] transition';
+    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#262421] transition';
     const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-stone-300 hover:text-white transition';
 
     function selectMode(mode) {
@@ -235,7 +235,7 @@
             btn.onclick = () => loadLesson(item.id);
             btn.className = 'text-left px-3 py-2 rounded-md border text-xs transition flex items-center justify-between gap-2 ' +
                 (active
-                    ? 'bg-[#81b64c]/15 border-[#81b64c] text-white font-semibold'
+                    ? 'bg-[#ec4899]/15 border-[#ec4899] text-white font-semibold'
                     : 'bg-[#312e2b] border-stone-700/50 text-stone-300 hover:bg-[#3d3a36]');
             if (active) btn.setAttribute('aria-current', 'true');
 
@@ -243,7 +243,7 @@
             name.className = 'truncate';
             name.textContent = item.name;
             const tag = document.createElement('span');
-            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#81b64c] font-bold' : 'text-stone-500');
+            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#ec4899] font-bold' : 'text-stone-500');
             tag.textContent = done ? '✓' : item.eco;
             btn.append(name, tag);
             box.appendChild(btn);
@@ -255,7 +255,7 @@
         ['explain', 'practice', 'video'].forEach(t => {
             const btn = $(`ctab-${t}`);
             btn.className = t === tab
-                ? 'py-2.5 text-center border-b-2 border-[#81b64c] text-white transition'
+                ? 'py-2.5 text-center border-b-2 border-[#ec4899] text-white transition'
                 : 'py-2.5 text-center border-b-2 border-transparent text-stone-400 hover:text-white transition';
             btn.setAttribute('aria-selected', String(t === tab));
             $(`cpanel-${t}`).classList.toggle('hidden', t !== tab);
@@ -939,7 +939,7 @@
             btn.type = 'button';
             btn.title = names[t];
             btn.setAttribute('aria-label', names[t]);
-            btn.className = 'w-12 h-12 rounded bg-[#312e2b] hover:bg-[#81b64c] p-1 transition';
+            btn.className = 'w-12 h-12 rounded bg-[#312e2b] hover:bg-[#ec4899] p-1 transition';
             btn.innerHTML = PIECES[color + t.toUpperCase()];
             btn.onclick = () => {
                 modal.classList.add('hidden');
@@ -1307,7 +1307,7 @@
             a.href = CHANNEL.searchUrl(currentLesson.name);
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
-            a.className = 'font-semibold text-[#81b64c] hover:underline';
+            a.className = 'font-semibold text-[#ec4899] hover:underline';
             a.textContent = 'Auf dem Kanal suchen ↗';
             p.appendChild(a);
             box.appendChild(p);
@@ -1322,7 +1322,7 @@
             btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 transition flex items-center gap-2.5';
             btn.onclick = () => playLessonVideo(v);
             const icon = document.createElement('span');
-            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#81b64c] text-[#262421] font-bold flex items-center justify-center';
+            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#ec4899] text-[#262421] font-bold flex items-center justify-center';
             icon.textContent = '▶';
             const text = document.createElement('span');
             text.className = 'min-w-0';
@@ -1340,7 +1340,7 @@
             ext.rel = 'noopener noreferrer';
             ext.title = 'Auf YouTube öffnen';
             ext.setAttribute('aria-label', `${v.title} auf YouTube öffnen`);
-            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-xs text-[#81b64c]';
+            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-xs text-[#ec4899]';
             ext.textContent = '↗';
             row.append(btn, ext);
             box.appendChild(row);
