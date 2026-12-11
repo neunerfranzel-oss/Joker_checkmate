@@ -175,8 +175,8 @@
         $('lesson-status-badge').classList.toggle('hidden', !learnedSet.has(currentLesson.id));
     }
 
-    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#262421] transition';
-    const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-stone-300 hover:text-white transition';
+    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#1f1a26] transition';
+    const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition';
 
     function selectMode(mode) {
         $('nav-openings').className = mode === 'openings' ? NAV_ACTIVE : NAV_IDLE;
@@ -195,8 +195,8 @@
             const btn = $(`filter-${f}`);
             if (!btn) return;
             btn.className = f === filter
-                ? 'px-3 py-1 rounded text-xs font-semibold bg-[#3d3a36] text-white transition'
-                : 'px-3 py-1 rounded text-xs font-semibold text-stone-400 hover:text-white transition';
+                ? 'px-3 py-1 rounded text-xs font-semibold bg-[#3a3245] text-white transition'
+                : 'px-3 py-1 rounded text-xs font-semibold text-zinc-400 hover:text-white transition';
         });
         renderLessonSelector();
     }
@@ -221,7 +221,7 @@
 
         if (items.length === 0) {
             const empty = document.createElement('div');
-            empty.className = 'col-span-full text-xs text-stone-400 py-4 text-center';
+            empty.className = 'col-span-full text-xs text-zinc-400 py-4 text-center';
             empty.textContent = 'Keine passenden Einträge gefunden.';
             box.appendChild(empty);
             return;
@@ -236,14 +236,14 @@
             btn.className = 'text-left px-3 py-2 rounded-md border text-xs transition flex items-center justify-between gap-2 ' +
                 (active
                     ? 'bg-[#ec4899]/15 border-[#ec4899] text-white font-semibold'
-                    : 'bg-[#312e2b] border-stone-700/50 text-stone-300 hover:bg-[#3d3a36]');
+                    : 'bg-[#2a2433] border-zinc-700/50 text-zinc-300 hover:bg-[#3a3245]');
             if (active) btn.setAttribute('aria-current', 'true');
 
             const name = document.createElement('span');
             name.className = 'truncate';
             name.textContent = item.name;
             const tag = document.createElement('span');
-            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#ec4899] font-bold' : 'text-stone-500');
+            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#ec4899] font-bold' : 'text-zinc-500');
             tag.textContent = done ? '✓' : item.eco;
             btn.append(name, tag);
             box.appendChild(btn);
@@ -256,7 +256,7 @@
             const btn = $(`ctab-${t}`);
             btn.className = t === tab
                 ? 'py-2.5 text-center border-b-2 border-[#ec4899] text-white transition'
-                : 'py-2.5 text-center border-b-2 border-transparent text-stone-400 hover:text-white transition';
+                : 'py-2.5 text-center border-b-2 border-transparent text-zinc-400 hover:text-white transition';
             btn.setAttribute('aria-selected', String(t === tab));
             $(`cpanel-${t}`).classList.toggle('hidden', t !== tab);
         });
@@ -291,7 +291,7 @@
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.onclick = () => previewMoveOnBoard(idx);
-            chip.className = 'px-2 py-1 rounded bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-stone-200 transition';
+            chip.className = 'px-2 py-1 rounded bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 text-zinc-200 transition';
             chip.textContent = `${moveNo}${toDeSan(m.san)}`;
             movesWrap.appendChild(chip);
         });
@@ -321,12 +321,15 @@
         legalTargets = [];
         hintMove = null;
         const item = currentLesson.moves[targetIdx];
+        const next = currentLesson.moves[targetIdx + 1];
+        // Vorschau-Pfeil: nächster Zug der Hauptlinie
+        hintMove = next ? moveArrowFromSan(chess.fen(), next.san) : null;
         setBookBadge(item);
         refreshBoardUi();
         updatePracticeProgress();
         updatePracticeText(stepIndex >= currentLesson.moves.length
             ? `${item.note} Ende der Hauptlinie – „Reset“ zum Üben oder gegen einen Bot weiterspielen.`
-            : item.note);
+            : `${item.note} Nächster Hauptlinienzug: ${toDeSan(next.san)} (türkiser Pfeil).`);
     }
 
     /* ========================================================================
@@ -415,6 +418,7 @@
             if (!legal.length) return;
             res = chess.move(legal[Math.floor(Math.random() * legal.length)]);
         }
+        hintMove = null;
         playTone(res.captured ? 'capture' : 'move');
         refreshBoardUi();
         if (!checkEnd()) updatePracticeText(`${botName(botElo)} spielte ${toDeSan(res.san)}. Du bist am Zug.`);
@@ -520,7 +524,7 @@
         gameToken++;
         busy = false;
         chess.undo();
-        hintMove = null;
+        // Der Vorschlagspfeil (besserer Zug / Hauptlinie) bleibt nach dem Zurücknehmen sichtbar.
         syncLessonState();
         setMoveBadge('↺ ZURÜCKGENOMMEN', 'info');
         refreshBoardUi();
@@ -565,6 +569,7 @@
         hintMove = null;
 
         $('practice-complete-box').classList.add('hidden');
+        clearUserAnnotations();
         showLessonUi();
         setMoveBadge('★ BUCHZUG', 'good');
         refreshBoardUi();
@@ -597,6 +602,7 @@
         const moveItem = currentLesson.moves[stepIndex];
         const res = chess.move(moveItem.san);
         if (!res) return;
+        hintMove = null;
         playTone(res.captured ? 'capture' : 'move');
         stepIndex++;
         setBookBadge(moveItem);
@@ -647,6 +653,7 @@
         selectedSquare = null;
         legalTargets = [];
         hintMove = null;
+        clearUserAnnotations();
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
         showBotUi();
@@ -683,6 +690,10 @@
         const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
         const dispRanks = orientation === 'w' ? ranks : [...ranks].reverse();
         const dispFiles = orientation === 'w' ? files : [...files].reverse();
+        // Rochade auch per Klick/Ziehen auf den eigenen Turm: Turmfelder mitmarkieren.
+        const castleRookSquares = new Set(legalTargets
+            .filter(m => m.flags.includes('k') || m.flags.includes('q'))
+            .map(m => (m.flags.includes('k') ? 'h' : 'a') + m.from[1]));
 
         dispRanks.forEach((r, rIdx) => {
             dispFiles.forEach((f, fIdx) => {
@@ -697,10 +708,6 @@
 
                 if (selectedSquare === sq) cell.classList.add('selected');
                 if (last && (last.from === sq || last.to === sq)) cell.classList.add('last-move');
-                if (hintMove) {
-                    if (hintMove.from === sq) cell.classList.add('hint-from');
-                    if (hintMove.to === sq) cell.classList.add('hint-to');
-                }
 
                 const piece = matrix[row][col];
                 if (piece && piece.type === 'k' && piece.color === turn && inCheck) cell.classList.add('in-check');
@@ -718,7 +725,8 @@
                     cell.appendChild(fLabel);
                 }
 
-                const legal = legalTargets.find(m => m.to === sq);
+                const legal = legalTargets.find(m => m.to === sq) ||
+                    (castleRookSquares.has(sq) ? { flags: '' } : null);
                 if (legal) {
                     const marker = document.createElement('div');
                     marker.className = piece || legal.flags.includes('e') ? 'legal-ring' : 'legal-dot';
@@ -729,9 +737,9 @@
                     const pEl = document.createElement('div');
                     pEl.className = 'piece-img';
                     pEl.innerHTML = PIECES[piece.color + piece.type.toUpperCase()];
-                    pEl.draggable = true;
+                    pEl.draggable = !drawMode;
                     pEl.addEventListener('dragstart', e => {
-                        if (!canPlayerMove(piece.color)) {
+                        if (drawMode || !canPlayerMove(piece.color)) {
                             e.preventDefault();
                             return;
                         }
@@ -748,18 +756,216 @@
                     e.preventDefault();
                     const fromSq = e.dataTransfer.getData('text/plain');
                     const p = fromSq ? chess.get(fromSq) : null;
-                    if (fromSq && fromSq !== sq && p && canPlayerMove(p.color)) tryMove(fromSq, sq);
+                    if (fromSq && fromSq !== sq && p && canPlayerMove(p.color)) tryMove(fromSq, castleTarget(fromSq, sq) || sq);
                 });
                 cell.addEventListener('click', () => onSquareClick(sq));
                 grid.appendChild(cell);
             });
         });
+        renderAnnotations();
+        renderCastleRights();
+    }
+
+    /** König auf eigenen Turm geklickt/gezogen → passendes Rochade-Zielfeld (g- bzw. c-Linie). */
+    function castleTarget(from, to) {
+        const king = chess.get(from);
+        const rook = chess.get(to);
+        if (!king || !rook || king.type !== 'k' || rook.type !== 'r' || king.color !== rook.color) return null;
+        const flag = to[0] === 'h' ? 'k' : to[0] === 'a' ? 'q' : null;
+        if (!flag) return null;
+        const m = chess.moves({ square: from, verbose: true }).find(x => x.flags.includes(flag));
+        return m ? m.to : null;
+    }
+
+    function renderCastleRights() {
+        const field = chess.fen().split(' ')[2];
+        const side = (k, q) => {
+            const r = [];
+            if (field.includes(k)) r.push('kurz');
+            if (field.includes(q)) r.push('lang');
+            return r.length ? r.join(' + ') : '–';
+        };
+        $('castle-rights').textContent = `Rochaderechte: Weiss ${side('K', 'Q')} · Schwarz ${side('k', 'q')}`;
+    }
+
+    /* ---------- Markierungen & Pfeile (Zug-Vorauswahl) ---------- */
+    // Eigene Umsetzung (SVG-Overlay), keine fremde Brett-Bibliothek.
+    const ANNO_COLORS = { violet: '#7c3aed', blue: '#2563eb', amber: '#d97706' };
+    const SUGGEST_COLOR = '#06b6d4';   // Vorschläge von Coach, Tipp und Hauptlinie
+    let userArrows = [];               // { from, to, color }
+    let userMarks = [];                // { sq, color }
+    let drawMode = false;
+    let drawColor = 'violet';
+    let annoStart = null;
+
+    /** Mittelpunkt eines Feldes im 8×8-Koordinatensystem des Overlays (berücksichtigt Brettdrehung). */
+    function squareXY(sq) {
+        const f = sq.charCodeAt(0) - 97;
+        const r = parseInt(sq[1], 10);
+        const col = orientation === 'w' ? f : 7 - f;
+        const row = orientation === 'w' ? 8 - r : r - 1;
+        return [col + 0.5, row + 0.5];
+    }
+
+    function squareFromPoint(clientX, clientY) {
+        const rect = $('chess-grid').getBoundingClientRect();
+        const col = Math.floor(((clientX - rect.left) / rect.width) * 8);
+        const row = Math.floor(((clientY - rect.top) / rect.height) * 8);
+        if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+        const f = orientation === 'w' ? col : 7 - col;
+        const r = orientation === 'w' ? 8 - row : row + 1;
+        return String.fromCharCode(97 + f) + r;
+    }
+
+    /** Punkte eines Pfeils; Springerzüge als L (erst die lange, dann die kurze Strecke). */
+    function arrowPoints(from, to) {
+        const [x0, y0] = squareXY(from);
+        const [x1, y1] = squareXY(to);
+        const dx = Math.abs(x1 - x0);
+        const dy = Math.abs(y1 - y0);
+        const pts = [[x0, y0]];
+        if ((dx === 1 && dy === 2) || (dx === 2 && dy === 1)) {
+            pts.push(dy === 2 ? [x0, y1] : [x1, y0]);
+        }
+        pts.push([x1, y1]);
+        // Anfang leicht vom Figurenzentrum weg, Ende kurz vor der Feldmitte (Spitze ragt hinein).
+        const shift = (a, b, d) => {
+            const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            return [a[0] + ((b[0] - a[0]) / len) * d, a[1] + ((b[1] - a[1]) / len) * d];
+        };
+        pts[0] = shift(pts[0], pts[1], 0.28);
+        const n = pts.length - 1;
+        pts[n] = shift(pts[n], pts[n - 1], 0.3);
+        return pts.map(p => p.map(v => v.toFixed(3)).join(',')).join(' ');
+    }
+
+    function renderAnnotations() {
+        const svg = $('board-annotations');
+        if (!svg) return;
+        const colors = { ...ANNO_COLORS, suggest: SUGGEST_COLOR };
+        let out = '<defs>';
+        Object.entries(colors).forEach(([name, c]) => {
+            out += `<marker id="anno-head-${name}" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">` +
+                `<path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="${c}"/></marker>`;
+        });
+        out += '</defs>';
+
+        userMarks.forEach(m => {
+            const [cx, cy] = squareXY(m.sq);
+            const c = ANNO_COLORS[m.color];
+            out += `<rect x="${cx - 0.44}" y="${cy - 0.44}" width="0.88" height="0.88" rx="0.16" fill="${c}" fill-opacity="0.28" stroke="${c}" stroke-width="0.07" stroke-opacity="0.9"/>`;
+        });
+
+        const drawArrow = (a, colorName, dashed) => {
+            const c = colors[colorName];
+            out += `<polyline points="${arrowPoints(a.from, a.to)}" fill="none" stroke="${c}" stroke-width="0.15" ` +
+                `stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.88"${dashed ? ' stroke-dasharray="0.3 0.17"' : ''} ` +
+                `marker-end="url(#anno-head-${colorName})"/>`;
+        };
+        userArrows.forEach(a => drawArrow(a, a.color, false));
+        if (hintMove) drawArrow(hintMove, 'suggest', true);
+        svg.innerHTML = out;
+    }
+
+    function toggleArrow(from, to, color) {
+        const i = userArrows.findIndex(a => a.from === from && a.to === to);
+        if (i >= 0 && userArrows[i].color === color) userArrows.splice(i, 1);
+        else if (i >= 0) userArrows[i].color = color;
+        else userArrows.push({ from, to, color });
+    }
+
+    function toggleMark(sq, color) {
+        const i = userMarks.findIndex(m => m.sq === sq);
+        if (i >= 0 && userMarks[i].color === color) userMarks.splice(i, 1);
+        else if (i >= 0) userMarks[i].color = color;
+        else userMarks.push({ sq, color });
+    }
+
+    function clearUserAnnotations() {
+        userArrows = [];
+        userMarks = [];
+    }
+
+    function clearAnnotations() {
+        clearUserAnnotations();
+        hintMove = null;
+        renderAnnotations();
+    }
+
+    function setDrawColor(color) {
+        drawColor = color;
+        document.querySelectorAll('.anno-swatch').forEach(b => {
+            b.setAttribute('role', 'radio');
+            b.setAttribute('aria-checked', String(b.dataset.color === color));
+        });
+    }
+
+    function toggleDrawMode() {
+        drawMode = !drawMode;
+        $('btn-draw').setAttribute('aria-pressed', String(drawMode));
+        $('btn-draw').classList.toggle('bg-[#7c3aed]', drawMode);
+        $('board-box').classList.toggle('draw-mode', drawMode);
+        selectedSquare = null;
+        legalTargets = [];
+        renderBoard();
+    }
+
+    function annoColorFromEvent(e) {
+        if (e.shiftKey) return 'blue';
+        if (e.altKey) return 'amber';
+        return drawColor;
+    }
+
+    function initAnnotationInput() {
+        const box = $('board-box');
+        box.addEventListener('contextmenu', e => e.preventDefault());
+        box.addEventListener('pointerdown', e => {
+            if (e.target.closest('#promo-modal')) return;
+            const sq = squareFromPoint(e.clientX, e.clientY);
+            if (!sq) return;
+            if (e.button === 2 || (drawMode && e.button === 0)) {
+                annoStart = { sq, color: annoColorFromEvent(e) };
+                e.preventDefault();
+                return;
+            }
+            // Normaler Linksklick räumt eigene Markierungen weg (Vorschläge bleiben stehen).
+            if (e.button === 0 && (userArrows.length || userMarks.length)) {
+                clearUserAnnotations();
+                renderAnnotations();
+            }
+        });
+        window.addEventListener('pointerup', e => {
+            if (!annoStart) return;
+            const end = squareFromPoint(e.clientX, e.clientY) || annoStart.sq;
+            if (end === annoStart.sq) toggleMark(end, annoStart.color);
+            else toggleArrow(annoStart.sq, end, annoStart.color);
+            annoStart = null;
+            renderAnnotations();
+        });
+        window.addEventListener('pointercancel', () => { annoStart = null; });
+        document.querySelectorAll('.anno-swatch').forEach(b => b.addEventListener('click', () => setDrawColor(b.dataset.color)));
+        setDrawColor(drawColor);
+    }
+
+    /** Pfeil für einen Zug in SAN aus einer Stellung (für Coach- und Hauptlinien-Vorschläge). */
+    function moveArrowFromSan(fen, san) {
+        try {
+            const m = new Chess(fen).move(san);
+            return m ? { from: m.from, to: m.to } : null;
+        } catch (e) {
+            return null;
+        }
     }
 
     function onSquareClick(sq) {
-        if (!canPlayerMove()) return;
+        if (drawMode || !canPlayerMove()) return;
         if (selectedSquare && legalTargets.some(m => m.to === sq)) {
             tryMove(selectedSquare, sq);
+            return;
+        }
+        const castleTo = selectedSquare && castleTarget(selectedSquare, sq);
+        if (castleTo) {
+            tryMove(selectedSquare, castleTo);
             return;
         }
         chooseSquare(sq, false);
@@ -826,6 +1032,7 @@
         }
 
         const fenBefore = chess.fen();
+        clearUserAnnotations();   // Planung ist mit dem gespielten Zug erledigt
 
         if (!isAiMode) {
             const expected = currentLesson.moves[stepIndex];
@@ -876,6 +1083,8 @@
 
     /** Lernmodus: Erinnerung an die Hauptlinie (plus Engine-Einschätzung, falls Coach aktiv). */
     async function remindMainLine(fenBefore, moveObj, expected) {
+        hintMove = moveArrowFromSan(fenBefore, expected.san);
+        renderAnnotations();
         const reminder = `Erinnerung: In der Hauptlinie spielt man hier ${toDeSan(expected.san)} – ${expected.note.replace(/[.!]\s*$/, '')}`;
         if (!coachOn) {
             updatePracticeText(`Du hast die Hauptlinie verlassen (sie ginge mit ${toDeSan(expected.san)} weiter). ${botName(botElo)} übernimmt.`);
@@ -920,6 +1129,8 @@
         if (warn && verdict.style !== 'mistake') setMoveBadge('?! UNGENAUIGKEIT', 'mistake');
         else setMoveBadge(verdict.label, verdict.style);
         if (warn) {
+            hintMove = moveArrowFromSan(fenBefore, res.bestSan);
+            renderAnnotations();
             showCoachAlert(
                 `Achtung: ${toDeSan(moveObj.san)} kostet etwa ${(res.loss / 100).toFixed(1)} Bauern. ` +
                 `Besser wäre ${toDeSan(res.bestSan)}. Du kannst zurücknehmen oder trotzdem weiterspielen.`,
@@ -939,7 +1150,7 @@
             btn.type = 'button';
             btn.title = names[t];
             btn.setAttribute('aria-label', names[t]);
-            btn.className = 'w-12 h-12 rounded bg-[#312e2b] hover:bg-[#ec4899] p-1 transition';
+            btn.className = 'w-12 h-12 rounded bg-[#2a2433] hover:bg-[#ec4899] p-1 transition';
             btn.innerHTML = PIECES[color + t.toUpperCase()];
             btn.onclick = () => {
                 modal.classList.add('hidden');
@@ -1301,7 +1512,7 @@
 
         if (!videos.length) {
             const p = document.createElement('p');
-            p.className = 'text-xs text-stone-400 leading-relaxed';
+            p.className = 'text-xs text-zinc-400 leading-relaxed';
             p.textContent = `Zu „${currentLesson.name}“ hat ${CHANNEL.name} (noch) kein eigenes Erklärvideo. `;
             const a = document.createElement('a');
             a.href = CHANNEL.searchUrl(currentLesson.name);
@@ -1319,10 +1530,10 @@
             row.className = 'flex items-center gap-2';
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 transition flex items-center gap-2.5';
+            btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 transition flex items-center gap-2.5';
             btn.onclick = () => playLessonVideo(v);
             const icon = document.createElement('span');
-            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#ec4899] text-[#262421] font-bold flex items-center justify-center';
+            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#ec4899] text-[#1f1a26] font-bold flex items-center justify-center';
             icon.textContent = '▶';
             const text = document.createElement('span');
             text.className = 'min-w-0';
@@ -1330,7 +1541,7 @@
             title.className = 'block text-xs font-semibold text-white truncate';
             title.textContent = v.title;
             const meta = document.createElement('span');
-            meta.className = 'block text-[11px] text-stone-400';
+            meta.className = 'block text-[11px] text-zinc-400';
             meta.textContent = `${CHANNEL.name} · ${v.lang === 'de' ? 'Deutsch' : 'Englisch'}${v.start ? ` · ab ${formatTime(v.start)}` : ''}`;
             text.append(title, meta);
             btn.append(icon, text);
@@ -1340,7 +1551,7 @@
             ext.rel = 'noopener noreferrer';
             ext.title = 'Auf YouTube öffnen';
             ext.setAttribute('aria-label', `${v.title} auf YouTube öffnen`);
-            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#312e2b] hover:bg-[#3d3a36] border border-stone-700/60 text-xs text-[#ec4899]';
+            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 text-xs text-[#ec4899]';
             ext.textContent = '↗';
             row.append(btn, ext);
             box.appendChild(row);
@@ -1426,6 +1637,7 @@
         openRepoModal, closeRepoModal, toggleSound,
         undoLastMove, resetLessonBoard, flipBoard, showHint, startAiContinuation,
         startNewBotGame, coachContinue, coachTakeBack,
+        toggleDrawMode, clearAnnotations,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
     });
 
@@ -1486,6 +1698,7 @@
     }
 
     initSettingsUi();
+    initAnnotationInput();
     $('total-count').textContent = LESSONS.length;
     $('filter-all').textContent = `Alle (${LESSONS.length})`;
     loadLesson(LESSONS[0].id);

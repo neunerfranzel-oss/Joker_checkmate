@@ -12,6 +12,8 @@ chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehe
 |---|---|
 | **Erklärung** | Idee, Kernplan, typische Pläne & Fallen, anklickbare Zugfolge mit Brett-Vorschau |
 | **Üben** | Hauptlinie per Klick oder Drag & Drop nachspielen, Gegnerzüge laufen automatisch, Tipp-Funktion, Zurück/Reset/Brett drehen |
+| **Zug-Vorauswahl** | Eigene Pfeile und Feldmarkierungen zum Planen: rechte Maustaste ziehen = Pfeil, rechte Maustaste klicken = Feld (Umschalt = blau, Alt = orange). Auf Touch-Geräten über „✏️ Markieren“. Springerzüge als L-Pfeil. Vorschläge von Coach, Tipp und Hauptlinie erscheinen als gestrichelte türkise Pfeile |
+| **Rochade** | Kurz und lang, per Klick/Ziehen des Königs aufs Zielfeld **oder auf den eigenen Turm**; Rochaderechte werden unter dem Brett angezeigt |
 | **Bots** | 30 Gegner von **100 bis 3000 Elo** in 100er-Schritten (Bot 1 = 100 Elo … Bot 30 = 3000 Elo), ab jeder Stellung oder als neue Partie |
 | **Coach** | Erinnert dich bei einem Abweichen von der Hauptlinie oder einem schwachen Zug und zeigt den besseren Zug – **zwingt aber nicht**: du kannst zurücknehmen oder weiterspielen. Coach-Niveau 100–3000 Elo einstellbar, abschaltbar |
 | **Video** | Erklärvideos von [ChessPage1](https://www.youtube.com/@chesspage1real) direkt bei der passenden Lektion (mit Startzeit), animierter Zug-Abspieler, eigene YouTube-Links, lokale Videodateien |
@@ -82,6 +84,10 @@ In `assets/lessons.js` ein Objekt ergänzen. Züge in **englischer SAN** angeben
 ## Erklärvideos (ChessPage1)
 
 Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln (Titel bzw. Videokapitel geprüft), teils mit Startzeit des passenden Kapitels. Für Königsgambit, Schottisches Gambit, Smith-Morra, Budapester, Benko, Englund, Albin, Stafford, Englisch und Schottisch hat der Kanal (Stand Dezember 2026) kein eigenes Video – dort führt ein Link zur Kanalsuche. Neue Videos lassen sich in `assets/lessons.js` unter `LESSON_VIDEOS` eintragen. Die Videos werden nicht im Repo gespeichert, sondern beim Klick über youtube-nocookie.com eingebettet.
+
+## Gestaltung und Abgrenzung
+
+chess.n9 verwendet eine eigene Gestaltung (violett-graue Oberfläche, Brett weiss/pink, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
 
 ## Bekannte Grenzen
 - Drag & Drop funktioniert mit der Maus; auf Touch-Geräten wird per Antippen gezogen (Figur antippen, dann Zielfeld).
