@@ -17,12 +17,15 @@
     <header class="bg-[#1f1a26] border-b border-zinc-700/60 px-4 py-2.5 sticky top-0 z-30">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-3 flex-wrap">
             <div class="flex items-center gap-4 sm:gap-6">
-                <button type="button" onclick="selectMode('openings')" class="flex items-center gap-2.5 text-left">
+                <button type="button" onclick="showView('start')" title="Zur Startseite" class="flex items-center gap-2.5 text-left">
                     <span class="w-8 h-8 rounded bg-[#ec4899] text-[#1f1a26] font-extrabold flex items-center justify-center text-base">♞</span>
                     <span class="text-lg font-extrabold tracking-tight text-white">chess.n9</span>
                 </button>
 
                 <nav class="flex items-center gap-1 bg-[#2a2433] p-1 rounded-md border border-zinc-700/50">
+                    <button type="button" id="nav-start" onclick="showView('start')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition">
+                        Start
+                    </button>
                     <button type="button" id="nav-openings" onclick="selectMode('openings')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#1f1a26] transition">
                         Eröffnungen
                     </button>
@@ -94,7 +97,116 @@
     </div>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
+    <!-- ================= STARTSEITE ================= -->
+    <section id="view-start" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-8">
+
+        <!-- Hero -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div class="space-y-5 order-2 md:order-1">
+                <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#ec4899]">Schach-Eröffnungstrainer</p>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-white leading-tight">
+                    Eröffnungen &amp; Gambits <span class="neon-text">wirklich verstehen</span>
+                </h1>
+                <p class="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-xl">
+                    22 Lektionen mit Erklärung, Erklärvideos und geführtem Nachspielen. Danach spielst du gegen
+                    Bots von 100 bis 3000 Elo – ein Coach erinnert dich, wenn ein Zug danebengeht.
+                </p>
+                <div class="flex flex-wrap gap-2.5">
+                    <button type="button" onclick="goToMode('openings')" class="px-5 py-2.5 rounded-md bg-[#ec4899] hover:bg-[#db2777] text-[#1f1a26] text-sm font-bold transition shadow-lg shadow-pink-500/20">
+                        Eröffnungen lernen
+                    </button>
+                    <button type="button" onclick="goToMode('gambits')" class="px-5 py-2.5 rounded-md bg-[#3a3245] hover:bg-[#4a4057] text-white text-sm font-semibold border border-[#ec4899]/40 transition">
+                        Gambits lernen
+                    </button>
+                    <button type="button" id="start-continue" onclick="continueLearning()" class="hidden px-5 py-2.5 rounded-md bg-[#2a2433] hover:bg-[#3a3245] text-zinc-200 text-sm font-semibold border border-zinc-700/60 transition">
+                        Weiterlernen
+                    </button>
+                </div>
+            </div>
+            <div class="order-1 md:order-2 flex justify-center">
+                <img src="assets/logo.jpg" alt="chess.n9 Logo – neonfarbener König" width="480" height="488" class="logo-glow w-56 sm:w-72 md:w-80 rounded-[2rem]">
+            </div>
+        </div>
+
+        <!-- Fortschritt & Schnellstart -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-[#1f1a26] rounded-lg border border-zinc-700/60 p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400">Dein Fortschritt</h2>
+                    <span class="text-sm text-zinc-300"><strong id="start-learned" class="text-[#ec4899] text-lg">0</strong> / <span id="start-total">22</span> gelernt</span>
+                </div>
+                <div class="h-2.5 rounded-full bg-[#2a2433] overflow-hidden" role="progressbar" aria-label="Lernfortschritt" aria-valuemin="0" aria-valuemax="100" id="start-progressbar">
+                    <div id="start-progress" class="h-full rounded-full bg-[#ec4899] transition-all" style="width:0%"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs text-zinc-400">
+                    <div class="bg-[#2a2433] rounded-md px-3 py-2">Eröffnungen: <strong id="start-open" class="text-white">0 / 12</strong></div>
+                    <div class="bg-[#2a2433] rounded-md px-3 py-2">Gambits: <strong id="start-gambit" class="text-white">0 / 10</strong></div>
+                </div>
+                <p id="start-last" class="text-xs text-zinc-500"></p>
+            </div>
+
+            <div class="bg-[#1f1a26] rounded-lg border border-zinc-700/60 p-5 space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400">Schnelle Partie gegen einen Bot</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <label class="space-y-1">
+                        <span class="block text-zinc-400">Gegner</span>
+                        <select id="start-bot-elo" class="w-full bg-[#2a2433] border border-zinc-700 text-zinc-200 rounded px-2.5 py-2"></select>
+                    </label>
+                    <label class="space-y-1">
+                        <span class="block text-zinc-400">Du spielst</span>
+                        <select id="start-color" class="w-full bg-[#2a2433] border border-zinc-700 text-zinc-200 rounded px-2.5 py-2">
+                            <option value="w">Weiss</option>
+                            <option value="b">Schwarz</option>
+                            <option value="r">Zufall</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" onclick="startQuickGame()" class="w-full px-4 py-2.5 rounded-md bg-[#ec4899] hover:bg-[#db2777] text-[#1f1a26] text-sm font-bold transition">
+                    Partie starten
+                </button>
+                <p class="text-[11px] text-zinc-500">Der Coach lässt sich im Spiel ein- und ausschalten und auf 100–3000 Elo einstellen.</p>
+            </div>
+        </div>
+
+        <!-- Funktionen -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="feature-card">
+                <div class="feature-icon">📖</div>
+                <h3 class="font-bold text-white text-sm">Verstehen</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed">Idee, Pläne und Fallen jeder Eröffnung – mit animiertem Brett und Erklärvideos von ChessPage1.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">♟</div>
+                <h3 class="font-bold text-white text-sm">Üben</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed">Hauptlinie Zug für Zug nachspielen. Der Gegner antwortet automatisch, Tipps zeigen den Weg.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🧠</div>
+                <h3 class="font-bold text-white text-sm">Coach</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed">Erinnert dich bei Abweichungen und Fehlern und zeigt den besseren Zug – du entscheidest.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🤖</div>
+                <h3 class="font-bold text-white text-sm">30 Bots</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed">Von 100 bis 3000 Elo. Plane deine Züge mit Pfeilen und Markierungen direkt auf dem Brett.</p>
+            </div>
+        </div>
+
+        <!-- Alle Lektionen -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-[#1f1a26] rounded-lg border border-zinc-700/60 p-5 space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400">Eröffnungen</h2>
+                <div id="start-list-openings" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="bg-[#1f1a26] rounded-lg border border-zinc-700/60 p-5 space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400">Gambits</h2>
+                <div id="start-list-gambits" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= TRAINER ================= -->
+    <main id="view-trainer" class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
 
         <!-- Two Balanced Columns: Board Left, Learning Card Right -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

@@ -10,6 +10,7 @@ chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehe
 
 | Bereich | Inhalt |
 |---|---|
+| **Startseite** | Logo, Einstieg zu Eröffnungen/Gambits, „Weiterlernen“ bei der zuletzt geöffneten Lektion, Lernfortschritt, schnelle Partie gegen einen Bot (Elo und Farbe wählbar), Übersicht aller 22 Lektionen |
 | **Erklärung** | Idee, Kernplan, typische Pläne & Fallen, anklickbare Zugfolge mit Brett-Vorschau |
 | **Üben** | Hauptlinie per Klick oder Drag & Drop nachspielen, Gegnerzüge laufen automatisch, Tipp-Funktion, Zurück/Reset/Brett drehen |
 | **Zug-Vorauswahl** | Eigene Pfeile und Feldmarkierungen zum Planen: rechte Maustaste ziehen = Pfeil, rechte Maustaste klicken = Feld (Umschalt = blau, Alt = orange). Auf Touch-Geräten über „✏️ Markieren“. Springerzüge als L-Pfeil. Vorschläge von Coach, Tipp und Hauptlinie erscheinen als gestrichelte türkise Pfeile |
@@ -53,6 +54,7 @@ assets/
   app.css               eigene Styles
   tailwind.css          kompiliertes Tailwind-CSS (generiert, wird committet)
   favicon.svg
+  logo.jpg              Logo (Startseite)
 vendor/chess.js         Schachregeln (chess.js 0.10.3, lokal statt CDN)
 vendor/stockfish/       Stockfish 18 lite (WebAssembly) + GPLv3-Lizenz
 src/tailwind.input.css  Tailwind-Quelle

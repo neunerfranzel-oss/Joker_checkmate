@@ -79,6 +79,7 @@
     let coachPending = null;    // Coach wartet auf deine Entscheidung
 
     const SETTINGS_KEY = 'chess_n9_settings_v1';
+    const LAST_LESSON_KEY = 'chess_n9_last_lesson_v1';
     let botElo = 800;
     let coachOn = true;
     let coachElo = 1500;
@@ -173,12 +174,14 @@
         $('learned-count').textContent = learnedSet.size;
         $('total-count').textContent = LESSONS.length;
         $('lesson-status-badge').classList.toggle('hidden', !learnedSet.has(currentLesson.id));
+        renderStartPage();
     }
 
     const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#1f1a26] transition';
     const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition';
 
     function selectMode(mode) {
+        showView('trainer');
         $('nav-openings').className = mode === 'openings' ? NAV_ACTIVE : NAV_IDLE;
         $('nav-gambits').className = mode === 'gambits' ? NAV_ACTIVE : NAV_IDLE;
         const type = mode === 'gambits' ? 'gambit' : 'opening';
@@ -265,14 +268,118 @@
     }
 
     /* ========================================================================
+     * 4b. STARTSEITE & ANSICHTEN
+     * ===================================================================== */
+    let currentView = 'start';
+
+    /** Wechselt zwischen Startseite und Trainer (mit Browser-Verlauf über #start / #training). */
+    function showView(view, updateHash = true) {
+        currentView = view === 'trainer' ? 'trainer' : 'start';
+        $('view-start').classList.toggle('hidden', currentView !== 'start');
+        $('view-trainer').classList.toggle('hidden', currentView !== 'trainer');
+        $('nav-start').className = currentView === 'start' ? NAV_ACTIVE : NAV_IDLE;
+        if (currentView === 'start') {
+            $('nav-openings').className = NAV_IDLE;
+            $('nav-gambits').className = NAV_IDLE;
+            stopVideo();
+            renderStartPage();
+        }
+        const hash = currentView === 'start' ? '#start' : '#training';
+        if (updateHash && location.hash !== hash) history.pushState(null, '', hash);
+        window.scrollTo({ top: 0 });
+    }
+
+    function goToMode(mode) {
+        selectMode(mode);
+    }
+
+    function continueLearning() {
+        showView('trainer');
+        const mode = currentLesson.type === 'gambit' ? 'gambits' : 'openings';
+        $('nav-openings').className = mode === 'openings' ? NAV_ACTIVE : NAV_IDLE;
+        $('nav-gambits').className = mode === 'gambits' ? NAV_ACTIVE : NAV_IDLE;
+    }
+
+    function openLessonFromStart(id) {
+        loadLesson(id);
+        continueLearning();
+    }
+
+    function startQuickGame() {
+        const elo = parseInt($('start-bot-elo').value, 10);
+        if (BOT_ELOS.includes(elo)) {
+            botElo = elo;
+            $('bot-elo').value = String(elo);
+            saveSettings();
+        }
+        let color = $('start-color').value;
+        if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
+        orientation = color;
+        continueLearning();
+        startNewBotGame();
+    }
+
+    function renderStartPage() {
+        if (!$('view-start')) return;
+        const total = LESSONS.length;
+        const openings = LESSONS.filter(l => l.type === 'opening');
+        const gambits = LESSONS.filter(l => l.type === 'gambit');
+        const done = l => learnedSet.has(l.id);
+        const pct = Math.round((learnedSet.size / total) * 100);
+        $('start-learned').textContent = learnedSet.size;
+        $('start-total').textContent = total;
+        $('start-progress').style.width = `${pct}%`;
+        $('start-progressbar').setAttribute('aria-valuenow', String(pct));
+        $('start-open').textContent = `${openings.filter(done).length} / ${openings.length}`;
+        $('start-gambit').textContent = `${gambits.filter(done).length} / ${gambits.length}`;
+
+        let lastId = null;
+        try { lastId = localStorage.getItem(LAST_LESSON_KEY); } catch (e) { /* ignorieren */ }
+        const last = LESSONS.find(l => l.id === lastId);
+        const cont = $('start-continue');
+        cont.classList.toggle('hidden', !last);
+        if (last) cont.textContent = `Weiterlernen: ${last.name}`;
+        $('start-last').textContent = last ? `Zuletzt geöffnet: ${last.name} (${last.eco})` : 'Noch keine Lektion geöffnet – starte mit einer Eröffnung oder einem Gambit.';
+
+        [['start-list-openings', openings], ['start-list-gambits', gambits]].forEach(([boxId, list]) => {
+            const box = $(boxId);
+            box.innerHTML = '';
+            list.forEach(l => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.onclick = () => openLessonFromStart(l.id);
+                b.className = 'px-2.5 py-1.5 rounded-md text-xs border transition ' + (done(l)
+                    ? 'bg-[#ec4899]/15 border-[#ec4899]/60 text-white'
+                    : 'bg-[#2a2433] border-zinc-700/60 text-zinc-300 hover:bg-[#3a3245]');
+                b.textContent = (done(l) ? '✓ ' : '') + l.name;
+                b.title = `${l.eco} · ${l.summary}`;
+                box.appendChild(b);
+            });
+        });
+
+        const sel = $('start-bot-elo');
+        if (!sel.options.length && typeof BOT_ELOS !== 'undefined') {
+            BOT_ELOS.forEach(elo => sel.add(new Option(botName(elo), elo)));
+        }
+        if (sel.options.length) sel.value = String(botElo);
+    }
+
+    window.addEventListener('popstate', () => {
+        showView(location.hash === '#training' ? 'trainer' : 'start', false);
+    });
+
+    /* ========================================================================
      * 5. LEKTION LADEN & ERKLÄRUNG
      * ===================================================================== */
-    function loadLesson(id) {
+    function loadLesson(id, remember = true) {
         const found = LESSONS.find(l => l.id === id);
         if (!found) return;
         clearPending();
         stopVideo();
         currentLesson = found;
+        if (remember) {
+            try { localStorage.setItem(LAST_LESSON_KEY, found.id); } catch (e) { /* ignorieren */ }
+        }
         playerColor = found.color;
         orientation = found.color;
 
@@ -1637,6 +1744,7 @@
         openRepoModal, closeRepoModal, toggleSound,
         undoLastMove, resetLessonBoard, flipBoard, showHint, startAiContinuation,
         startNewBotGame, coachContinue, coachTakeBack,
+        showView, goToMode, continueLearning, startQuickGame,
         toggleDrawMode, clearAnnotations,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
     });
@@ -1701,5 +1809,11 @@
     initAnnotationInput();
     $('total-count').textContent = LESSONS.length;
     $('filter-all').textContent = `Alle (${LESSONS.length})`;
-    loadLesson(LESSONS[0].id);
+    let initialLesson = LESSONS[0].id;
+    try {
+        const last = localStorage.getItem(LAST_LESSON_KEY);
+        if (LESSONS.some(l => l.id === last)) initialLesson = last;
+    } catch (e) { /* ignorieren */ }
+    loadLesson(initialLesson, false);
+    showView(location.hash === '#training' ? 'trainer' : 'start', false);
 })();
