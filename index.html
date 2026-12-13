@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css">
-    <link rel="stylesheet" href="assets/app.css">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261213b">
+    <link rel="stylesheet" href="assets/app.css?v=20261213b">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try { document.documentElement.dataset.theme = (JSON.parse(localStorage.getItem('chess_n9_ui_v1') || '{}').theme) || 'pink'; } catch (e) { document.documentElement.dataset.theme = 'pink'; }
@@ -52,7 +52,7 @@
                 <button id="sound-toggle" type="button" onclick="toggleSound()" data-i18n-title="nav.sound" data-i18n-aria="nav.sound" title="Ton ein/aus" aria-label="Ton ein/aus" aria-pressed="false" class="px-2.5 py-1.5 rounded-md bg-ui-700 hover:bg-ui-600 text-zinc-200 text-sm transition">
                     🔊
                 </button>
-                <button id="settings-btn" type="button" onclick="openSettings()" data-i18n-title="nav.settings" data-i18n-aria="nav.settings" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog" class="px-2.5 py-1.5 rounded-md bg-ui-700 hover:bg-ui-600 text-zinc-200 text-sm transition">
+                <button id="settings-btn" type="button" style="min-width:38px;min-height:34px" onclick="openSettings()" data-i18n-title="nav.settings" data-i18n-aria="nav.settings" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog" class="px-2.5 py-1.5 rounded-md bg-ui-700 hover:bg-ui-600 text-zinc-200 text-sm transition">
                     ⚙️
                 </button>
             </div>
@@ -548,12 +548,12 @@
     </footer>
 
 
-<script src="vendor/chess.js"></script>
-<script src="assets/pieces.js"></script>
-<script src="assets/i18n.js"></script>
-<script src="assets/lessons.js"></script>
-<script src="assets/lessons.i18n.js"></script>
-<script src="assets/engine.js"></script>
-<script src="assets/app.js"></script>
+<script src="vendor/chess.js?v=20261213b"></script>
+<script src="assets/pieces.js?v=20261213b"></script>
+<script src="assets/i18n.js?v=20261213b"></script>
+<script src="assets/lessons.js?v=20261213b"></script>
+<script src="assets/lessons.i18n.js?v=20261213b"></script>
+<script src="assets/engine.js?v=20261213b"></script>
+<script src="assets/app.js?v=20261213b"></script>
 </body>
 </html>

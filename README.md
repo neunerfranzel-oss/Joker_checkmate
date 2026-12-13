@@ -111,3 +111,7 @@ Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grü
 - Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – GPLv2+ / BSD / GFDL
 
 Ursprünglich mit Google Gemini (Canvas) erstellt, anschliessend überarbeitet und getestet.
+
+### Versionsnummer bei Änderungen
+
+In `index.html` tragen alle eingebundenen Dateien den Zusatz `?v=…`. Nach Änderungen an JS/CSS diesen Wert erhöhen, damit Browser nicht eine alte, zwischengespeicherte Datei mit einer neuen Seite kombinieren.
