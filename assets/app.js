@@ -896,8 +896,8 @@
 
                 if (piece) {
                     const pEl = document.createElement('div');
-                    pEl.className = 'piece-img';
-                    pEl.innerHTML = PIECES[piece.color + piece.type.toUpperCase()];
+                    pEl.className = `piece-img piece-${piece.color}`;
+                    pEl.innerHTML = pieceSvg(piece.color, piece.type);
                     pEl.draggable = !drawMode;
                     pEl.addEventListener('dragstart', e => {
                         if (drawMode || !canPlayerMove(piece.color)) {
@@ -1320,7 +1320,8 @@
             btn.title = names[t];
             btn.setAttribute('aria-label', names[t]);
             btn.className = 'w-12 h-12 rounded bg-ui-800 hover:bg-accent p-1 transition';
-            btn.innerHTML = PIECES[color + t.toUpperCase()];
+            btn.classList.add(`piece-${color}`);
+            btn.innerHTML = pieceSvg(color, t);
             btn.onclick = () => {
                 modal.classList.add('hidden');
                 tryMove(from, to, t);
@@ -1613,8 +1614,8 @@
                 const piece = matrix[row][col];
                 if (piece) {
                     const pEl = document.createElement('div');
-                    pEl.className = 'piece-img';
-                    pEl.innerHTML = PIECES[piece.color + piece.type.toUpperCase()];
+                    pEl.className = `piece-img piece-${piece.color}`;
+                    pEl.innerHTML = pieceSvg(piece.color, piece.type);
                     cell.appendChild(pEl);
                 }
                 grid.appendChild(cell);
@@ -1835,16 +1836,42 @@
     const THEME_COLORS = { pink: '#ec4899', green: '#22c55e', blue: '#3b82f6', red: '#ef4444' };
     const THEME_BG = { pink: '#1f1a26', green: '#161f1a', blue: '#161b26', red: '#24181a' };
     let uiTheme = 'pink';
+    const BACKGROUNDS = ['theme', 'midnight', 'aurora', 'neon', 'carbon', 'custom'];
+    const BOARD_STYLES = ['theme', 'wood', 'marble', 'ice', 'slate', 'candy', 'neon'];
+    const PIECE_STYLES = ['classic', 'neon', 'gold', 'pastel', 'flat', 'letters'];
+    let uiBg = 'theme';
+    let uiBgColor = '#2a2433';
+    let uiBoard = 'theme';
+    let uiPieces = 'classic';
+
+    /** Figur als SVG – je nach Figuren-Design Cburnett-Grafik oder Buchstaben-Figur. */
+    function pieceSvg(color, type, set = uiPieces) {
+        if (set !== 'letters') return PIECES[color + type.toUpperCase()];
+        const letters = t('piece.letters');                       // Reihenfolge K Q R B N P
+        const letter = letters['kqrbnp'.indexOf(type)] || type.toUpperCase();
+        const white = color === 'w';
+        return `<svg viewBox="0 0 45 45" class="letter-piece"><circle cx="22.5" cy="22.5" r="17" fill="${white ? '#f8fafc' : '#1f2937'}" ` +
+            `stroke="${white ? '#111827' : '#e5e7eb'}" stroke-width="2"/><text x="22.5" y="23.5" text-anchor="middle" dominant-baseline="central" ` +
+            `font-size="${type === 'k' || type === 'q' ? 21 : 19}" fill="${white ? '#111827' : '#f8fafc'}">${letter}</text></svg>`;
+    }
 
     function loadUiSettings() {
         let raw = {};
         try { raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch (e) { raw = {}; }
         I18N.setLanguage(raw.lang || I18N.detectLanguage());
         uiTheme = THEMES.includes(raw.theme) ? raw.theme : 'pink';
+        uiBg = BACKGROUNDS.includes(raw.bg) ? raw.bg : 'theme';
+        uiBgColor = /^#[0-9a-f]{6}$/i.test(raw.bgColor || '') ? raw.bgColor : '#2a2433';
+        uiBoard = BOARD_STYLES.includes(raw.board) ? raw.board : 'theme';
+        uiPieces = PIECE_STYLES.includes(raw.pieces) ? raw.pieces : 'classic';
     }
 
     function saveUiSettings() {
-        try { localStorage.setItem(UI_KEY, JSON.stringify({ lang: I18N.getLanguage(), theme: uiTheme })); } catch (e) { /* ignorieren */ }
+        try {
+            localStorage.setItem(UI_KEY, JSON.stringify({
+                lang: I18N.getLanguage(), theme: uiTheme, bg: uiBg, bgColor: uiBgColor, board: uiBoard, pieces: uiPieces
+            }));
+        } catch (e) { /* ignorieren */ }
     }
 
     /** Statische Texte im HTML (data-i18n, data-i18n-html, data-i18n-title/-aria/-placeholder/-alt). */
@@ -1863,6 +1890,7 @@
 
     /** Alle dynamischen Texte in der neuen Sprache neu aufbauen – ohne die laufende Partie zu verändern. */
     function refreshLanguage() {
+        buildStyleOptions();
         applyStaticI18n();
         renderLessonCard();
         renderLessonSelector();
@@ -1900,6 +1928,95 @@
         }
     }
 
+    /* ---------- Hintergrund, Brett- und Figuren-Design ---------- */
+    const BG_PREVIEW = {
+        theme: () => `rgb(${getComputedStyle(document.documentElement).getPropertyValue('--c-ui-800').trim().split(/\s+/).join(',')})`,
+        midnight: () => 'linear-gradient(160deg, #0f1630, #0b0f1a)',
+        aurora: () => 'radial-gradient(circle at 15% 0%, rgba(236,72,153,.55), transparent 60%), radial-gradient(circle at 100% 0%, rgba(56,189,248,.45), transparent 60%), #1a1622',
+        neon: () => 'linear-gradient(rgba(236,72,153,.35) 1px, transparent 1px) 0 0 / 8px 8px, linear-gradient(90deg, rgba(236,72,153,.35) 1px, transparent 1px) 0 0 / 8px 8px, #0b0910',
+        carbon: () => 'radial-gradient(circle, rgba(255,255,255,.08) 1px, transparent 1.5px) 0 0 / 4px 4px, #111113',
+        custom: () => `linear-gradient(160deg, ${uiBgColor}, #000)`
+    };
+
+    function applyBackground() {
+        document.documentElement.dataset.bg = uiBg;
+        document.documentElement.style.setProperty('--custom-bg', uiBgColor);
+        $('custom-bg-row').classList.toggle('hidden', uiBg !== 'custom');
+        $('custom-bg').value = uiBgColor;
+        markChecked('#bg-options', uiBg);
+    }
+
+    /** Brett- und Figuren-Design auf alle Bretter (Haupt-, Video-Brett, Umwandlung) anwenden. */
+    function applyBoardAndPieces() {
+        [$('board-box'), document.querySelector('.video-board-box')].forEach(el => {
+            if (!el) return;
+            if (uiBoard === 'theme') el.removeAttribute('data-board'); else el.dataset.board = uiBoard;
+            if (uiPieces === 'classic') el.removeAttribute('data-pieces'); else el.dataset.pieces = uiPieces;
+        });
+        markChecked('#board-options', uiBoard);
+        markChecked('#piece-options', uiPieces);
+    }
+
+    function markChecked(containerSel, value) {
+        document.querySelectorAll(`${containerSel} [data-value]`).forEach(b => {
+            b.setAttribute('role', 'radio');
+            b.setAttribute('aria-checked', String(b.dataset.value === value));
+        });
+    }
+
+    function optionButton(value, labelKey, previewEl, onPick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'style-option';
+        b.dataset.value = value;
+        const label = document.createElement('span');
+        label.dataset.i18n = labelKey;
+        label.textContent = t(labelKey);
+        b.append(previewEl, label);
+        b.addEventListener('click', () => onPick(value));
+        return b;
+    }
+
+    /** Auswahl-Kacheln (mit Vorschau) für Hintergrund, Brett und Figuren aufbauen. */
+    function buildStyleOptions() {
+        const bgBox = $('bg-options');
+        bgBox.innerHTML = '';
+        BACKGROUNDS.forEach(v => {
+            const pv = document.createElement('div');
+            pv.className = 'bg-preview';
+            pv.style.background = BG_PREVIEW[v]();
+            bgBox.appendChild(optionButton(v, `bg.${v}`, pv, val => {
+                uiBg = val; saveUiSettings(); applyBackground();
+            }));
+        });
+
+        const boardBox = $('board-options');
+        boardBox.innerHTML = '';
+        BOARD_STYLES.forEach(v => {
+            const pv = document.createElement('div');
+            pv.className = 'style-preview';
+            if (v !== 'theme') pv.dataset.board = v;
+            pv.innerHTML = '<div class="sq light"></div><div class="sq dark"></div>';
+            boardBox.appendChild(optionButton(v, `boardStyle.${v}`, pv, val => {
+                uiBoard = val; saveUiSettings(); applyBoardAndPieces();
+            }));
+        });
+
+        const pieceBox = $('piece-options');
+        pieceBox.innerHTML = '';
+        PIECE_STYLES.forEach(v => {
+            const pv = document.createElement('div');
+            pv.className = 'piece-preview';
+            if (v !== 'classic') pv.dataset.pieces = v;
+            pv.innerHTML = `<div class="piece-img piece-w">${pieceSvg('w', 'k', v)}</div><div class="piece-img piece-b">${pieceSvg('b', 'n', v)}</div>`;
+            pieceBox.appendChild(optionButton(v, `pieceStyle.${v}`, pv, val => {
+                uiPieces = val; saveUiSettings(); applyBoardAndPieces(); renderBoard(); renderVideoBoard();
+            }));
+        });
+        applyBackground();
+        applyBoardAndPieces();
+    }
+
     function openSettings() {
         $('settings-modal').classList.remove('hidden');
         $('language-select').focus();
@@ -1920,11 +2037,21 @@
         document.querySelectorAll('.theme-option').forEach(b => b.addEventListener('click', () => {
             applyTheme(b.dataset.themeValue);
             saveUiSettings();
+            buildStyleOptions();
         }));
         $('settings-modal').addEventListener('click', e => {
             if (e.target.id === 'settings-modal') closeSettings();
         });
+        $('custom-bg').addEventListener('input', e => {
+            uiBgColor = e.target.value;
+            uiBg = 'custom';
+            saveUiSettings();
+            applyBackground();
+            const pv = document.querySelector('#bg-options [data-value="custom"] .bg-preview');
+            if (pv) pv.style.background = BG_PREVIEW.custom();
+        });
         applyTheme(uiTheme);
+        buildStyleOptions();
         applyStaticI18n();
     }
 

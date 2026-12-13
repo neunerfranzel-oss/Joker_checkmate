@@ -10,7 +10,7 @@ Joker_checkmate.com bringt dir 12 klassische Eröffnungen und 10 Gambits bei: er
 
 | Bereich | Inhalt |
 |---|---|
-| **Einstellungen** (⚙️ oben rechts) | **Sprache:** Deutsch, Dansk, English (UK), English (US) – gilt für die ganze Oberfläche, alle Coach-/Bot-Meldungen, alle 22 Lektionen und die Zugnotation (Deutsch/Dänisch S·L·T·D, Englisch N·B·R·Q). **Design:** Pink, Grün, Blau oder Rot – Brett, Logo, Knöpfe und Hintergrund im gewählten Farbton. Beides wird im Browser gespeichert |
+| **Einstellungen** (⚙️ oben rechts) | **Sprache:** Deutsch, Dansk, English (UK), English (US) – gilt für die ganze Oberfläche, alle Coach-/Bot-Meldungen, alle 22 Lektionen und die Zugnotation (Deutsch/Dänisch S·L·T·D, Englisch N·B·R·Q). **Design:** Pink, Grün, Blau oder Rot – Brett, Logo, Knöpfe und Hintergrund im gewählten Farbton. **Hintergrund:** Standard, Mitternacht, Polarlicht, Neon-Raster, Carbon oder eigene Farbe (Farbwähler). **Schachbrett:** Design-Farbe, Holz, Marmor, Eis, Schiefer, Candy, Neon. **Figuren:** Klassisch, Neon, Gold & Silber, Pastell, Flach, Buchstaben (sprachabhängig: K D T L S B bzw. K Q R B N P). Alles wird im Browser gespeichert |
 | **Startseite** | Logo, Einstieg zu Eröffnungen/Gambits, „Weiterlernen“ bei der zuletzt geöffneten Lektion, Lernfortschritt, schnelle Partie gegen einen Bot (Elo und Farbe wählbar), Übersicht aller 22 Lektionen |
 | **Erklärung** | Idee, Kernplan, typische Pläne & Fallen, anklickbare Zugfolge mit Brett-Vorschau |
 | **Üben** | Hauptlinie per Klick oder Drag & Drop nachspielen, Gegnerzüge laufen automatisch, Tipp-Funktion, Zurück/Reset/Brett drehen |
@@ -108,7 +108,7 @@ Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grü
 - [chess.js](https://github.com/jhlywa/chess.js) 0.10.3 © Jeff Hlywa – BSD-2-Clause (`vendor/chess.js.LICENSE`)
 - [Stockfish](https://github.com/official-stockfish/Stockfish) 18 / [Stockfish.js](https://github.com/nmrugg/stockfish.js) – **GPLv3** (`vendor/stockfish/LICENSE-GPL-3.0.txt`). Unverändert übernommen; Quellcode unter den verlinkten Repositories. Die Engine läuft als eigenständiges Programm im Web Worker und kommuniziert nur über UCI-Textbefehle.
 - Erklärvideos: © ChessPage1, eingebettet über YouTube (nicht Teil dieses Repos)
-- Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – GPLv2+ / BSD / GFDL
+- Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – GPLv2+ / BSD / GFDL. Die Figuren-Designs Neon, Gold & Silber, Pastell und Flach sind per CSS umgefärbte Varianten dieses Satzes; die Buchstaben-Figuren sind eine Eigenentwicklung
 
 Ursprünglich mit Google Gemini (Canvas) erstellt, anschliessend überarbeitet und getestet.
 

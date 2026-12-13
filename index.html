@@ -7,14 +7,30 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261213b">
-    <link rel="stylesheet" href="assets/app.css?v=20261213b">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261213c">
+    <link rel="stylesheet" href="assets/app.css?v=20261213c">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
-        try { document.documentElement.dataset.theme = (JSON.parse(localStorage.getItem('chess_n9_ui_v1') || '{}').theme) || 'pink'; } catch (e) { document.documentElement.dataset.theme = 'pink'; }
+        try {
+            var ui = JSON.parse(localStorage.getItem('chess_n9_ui_v1') || '{}');
+            document.documentElement.dataset.theme = ui.theme || 'pink';
+            document.documentElement.dataset.bg = ui.bg || 'theme';
+            if (ui.bgColor) document.documentElement.style.setProperty('--custom-bg', ui.bgColor);
+        } catch (e) { document.documentElement.dataset.theme = 'pink'; }
     </script>
 </head>
 <body class="min-h-screen flex flex-col">
+    <!-- Farbverläufe für das Figuren-Design „Gold & Silber“ -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="pc-gold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff3b0"/><stop offset="0.45" stop-color="#f2c94c"/><stop offset="1" stop-color="#b8862b"/>
+            </linearGradient>
+            <linearGradient id="pc-silver" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#9aa3ad"/><stop offset="0.5" stop-color="#5b636d"/><stop offset="1" stop-color="#2d333a"/>
+            </linearGradient>
+        </defs>
+    </svg>
     <noscript><p class="p-4 text-center text-sm">Joker_checkmate.com benötigt JavaScript. · Joker_checkmate.com requires JavaScript.</p></noscript>
 
     <!-- Top Navigation Bar -->
@@ -62,7 +78,7 @@
 
     <!-- Einstellungen -->
     <div id="settings-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <div class="bg-ui-900 border border-zinc-600 rounded-lg max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-5">
+        <div class="bg-ui-900 border border-zinc-600 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-5">
             <div class="flex items-center justify-between border-b border-zinc-700/70 pb-3">
                 <h2 id="settings-title" class="text-lg font-extrabold text-white" data-i18n="settings.title">Einstellungen</h2>
                 <button type="button" onclick="closeSettings()" class="px-2.5 py-1 rounded bg-ui-700 hover:bg-ui-600 text-zinc-200 text-xs font-semibold" data-i18n="modal.close">Schließen</button>
@@ -82,6 +98,25 @@
                     <button type="button" class="theme-option" data-theme-value="red"><span class="theme-dot" style="background:#ef4444"></span><span data-i18n="theme.red">Rot</span></button>
                 </div>
                 <p class="text-xs text-zinc-500" data-i18n="settings.designHint"></p>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" id="bg-label" data-i18n="settings.background">Hintergrund</span>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" role="radiogroup" aria-labelledby="bg-label" id="bg-options"></div>
+                <div id="custom-bg-row" class="hidden flex items-center gap-2 text-xs text-zinc-300">
+                    <label for="custom-bg" data-i18n="settings.customColor">Eigene Farbe</label>
+                    <input id="custom-bg" type="color" value="#2a2433" class="w-10 h-7 rounded border border-zinc-600 bg-transparent cursor-pointer">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" id="board-style-label" data-i18n="settings.board">Schachbrett</span>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-labelledby="board-style-label" id="board-options"></div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" id="pieces-label" data-i18n="settings.pieces">Figuren</span>
+                <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="pieces-label" id="piece-options"></div>
             </div>
 
             <div class="flex justify-end pt-2 border-t border-zinc-700/70">
@@ -548,12 +583,12 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261213b"></script>
-<script src="assets/pieces.js?v=20261213b"></script>
-<script src="assets/i18n.js?v=20261213b"></script>
-<script src="assets/lessons.js?v=20261213b"></script>
-<script src="assets/lessons.i18n.js?v=20261213b"></script>
-<script src="assets/engine.js?v=20261213b"></script>
-<script src="assets/app.js?v=20261213b"></script>
+<script src="vendor/chess.js?v=20261213c"></script>
+<script src="assets/pieces.js?v=20261213c"></script>
+<script src="assets/i18n.js?v=20261213c"></script>
+<script src="assets/lessons.js?v=20261213c"></script>
+<script src="assets/lessons.i18n.js?v=20261213c"></script>
+<script src="assets/engine.js?v=20261213c"></script>
+<script src="assets/app.js?v=20261213c"></script>
 </body>
 </html>

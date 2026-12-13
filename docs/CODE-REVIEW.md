@@ -66,3 +66,11 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - **Sprachen:** Deutsch, Dänisch, Englisch (UK), Englisch (US, automatisch aus UK abgeleitet: Defense, center, color …). Übersetzt sind alle statischen Texte, alle Meldungen von Coach und Bots, Badges, Video-Bereich, Startseite und alle 22 Lektionen (Name, Kurztext, Idee, Plan, jeder Zugkommentar). Zugnotation passt sich an (S/L/T/D bzw. N/B/R/Q). Sprachwechsel lässt eine laufende Partie unverändert; auch die aktuell angezeigte Coach-Meldung wird neu übersetzt.
 - **Farbdesigns Pink/Grün/Blau/Rot:** alle Farben über CSS-Variablen (Tailwind-Theme `accent`/`ui`); Brett, Markierungen, Hintergrund, Knöpfe, Favicon und – per Farbtonverschiebung – das Logo folgen dem Design.
 - **Tests:** zusätzlicher Test `tests/i18n.test.js` (gleiche Schlüssel in allen Sprachen, gleiche Platzhalter, alle verwendeten Schlüssel vorhanden, Lektionen vollständig übersetzt, US-Schreibweise).
+
+## 8. Erweiterung Dezember 2026: Hintergrund, Brett- und Figuren-Designs
+
+- **Hintergrund:** 5 Vorlagen (Standard, Mitternacht, Polarlicht, Neon-Raster, Carbon) plus eigene Farbe per Farbwähler (Verlauf zur dunkleren Variante).
+- **Schachbrett:** 7 Designs (folgt Farbdesign, Holz, Marmor, Eis, Schiefer, Candy, Neon) über CSS-Variablen am Brett-Element; Markierungen, letzter Zug und Koordinaten passen sich an.
+- **Figuren:** 6 Designs. Neon, Gold & Silber, Pastell und Flach färben den Cburnett-Satz per CSS um (keine fremden Grafiken), Buchstaben-Figuren sind eigene SVGs mit sprachabhängigen Kürzeln.
+- **Einstellungen:** Kacheln mit Live-Vorschau; alles wird gespeichert und beim Laden ohne Aufblitzen angewendet.
+- **Zwischenspeicher:** Alle JS/CSS-Dateien tragen einen Versionsparameter (`?v=…`), damit nach Updates keine alte Programmdatei mit einer neuen Seite kombiniert wird (Ursache des nicht reagierenden Einstellungs-Knopfs).

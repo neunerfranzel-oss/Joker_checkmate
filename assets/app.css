@@ -50,7 +50,10 @@ html[data-theme="red"] {
 
 body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: var(--bg-main);
+    background-color: rgb(var(--c-ui-800));
+    background-image: var(--page-bg, none);
+    background-attachment: fixed;
+    background-size: var(--page-bg-size, auto);
     color: #f5f5f4;
 }
 
@@ -115,13 +118,13 @@ button:disabled {
 }
 
 .sq.light {
-    background-color: var(--light-sq);
-    color: var(--dark-sq);
+    background-color: var(--sq-light);
+    color: var(--coord-on-light, var(--sq-dark));
 }
 
 .sq.dark {
-    background-color: var(--dark-sq);
-    color: var(--light-sq);
+    background-color: var(--sq-dark);
+    color: var(--coord-on-dark, var(--sq-light));
 }
 
 .sq.selected {
@@ -145,7 +148,7 @@ button:disabled {
     width: 26%;
     height: 26%;
     border-radius: 50%;
-    background-color: rgba(24, 24, 27, 0.25);
+    background-color: var(--legal-color, rgba(24, 24, 27, 0.25));
     pointer-events: none;
 }
 
@@ -153,7 +156,7 @@ button:disabled {
     position: absolute;
     inset: 7%;
     border-radius: 50%;
-    border: 4px solid rgba(24, 24, 27, 0.28);
+    border: 4px solid var(--legal-color, rgba(24, 24, 27, 0.28));
     pointer-events: none;
 }
 
@@ -309,3 +312,174 @@ button:disabled {
     border-radius: 9999px;
     flex-shrink: 0;
 }
+
+
+/* ===================================================================
+ * Hintergründe (Einstellungen → Hintergrund), gesetzt auf <html data-bg="…">
+ * =================================================================== */
+html[data-bg="midnight"] { --page-bg: linear-gradient(160deg, #0f1630 0%, #111827 45%, #0b0f1a 100%); }
+html[data-bg="aurora"] {
+    --page-bg: radial-gradient(1200px 600px at 10% -10%, rgb(var(--c-accent) / 0.35), transparent 60%),
+               radial-gradient(900px 500px at 100% 0%, rgba(56, 189, 248, 0.25), transparent 60%),
+               linear-gradient(180deg, rgb(var(--c-ui-900)), rgb(var(--c-ui-800)));
+}
+html[data-bg="neon"] {
+    --page-bg: radial-gradient(900px 500px at 50% -10%, rgb(var(--c-accent) / 0.28), transparent 65%),
+               linear-gradient(rgb(var(--c-accent) / 0.10) 1px, transparent 1px),
+               linear-gradient(90deg, rgb(var(--c-accent) / 0.10) 1px, transparent 1px),
+               linear-gradient(180deg, #0b0910, #0b0910);
+    --page-bg-size: auto, 44px 44px, 44px 44px, auto;
+}
+html[data-bg="carbon"] {
+    --page-bg: radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.035) 1px, transparent 1.5px),
+               radial-gradient(circle at 75% 75%, rgba(255, 255, 255, 0.035) 1px, transparent 1.5px),
+               linear-gradient(180deg, #121214, #0c0c0e);
+    --page-bg-size: 6px 6px, 6px 6px, auto;
+}
+html[data-bg="custom"] {
+    --page-bg: linear-gradient(160deg, var(--custom-bg, #2a2433) 0%, color-mix(in srgb, var(--custom-bg, #2a2433) 55%, #000) 100%);
+}
+
+/* ===================================================================
+ * Brett-Designs (Einstellungen → Schachbrett), gesetzt auf [data-board="…"]
+ * Ohne Angabe folgt das Brett dem Farbdesign.
+ * =================================================================== */
+[data-board="wood"] {
+    --sq-light: #ecd3a7; --sq-dark: #a8794f; --sq-selected: #e8c15b;
+    --sq-last-light: #f3dc8f; --sq-last-dark: #c79a4f;
+}
+[data-board="wood"] .sq.dark {
+    background-image: repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 7px);
+}
+[data-board="wood"] .sq.light {
+    background-image: repeating-linear-gradient(100deg, rgba(120, 72, 20, 0.05) 0 2px, transparent 2px 8px);
+}
+[data-board="marble"] {
+    --sq-light: #ecebe7; --sq-dark: #9c9a96; --sq-selected: #c9c3a7;
+    --sq-last-light: #dcd8c4; --sq-last-dark: #8a8778;
+}
+[data-board="marble"] .sq {
+    background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.25), transparent 40%, rgba(0, 0, 0, 0.06) 70%, transparent);
+}
+[data-board="ice"] {
+    --sq-light: #eef7fc; --sq-dark: #8ab9dc; --sq-selected: #b6e0ff;
+    --sq-last-light: #d3ecff; --sq-last-dark: #6fa6d1;
+}
+[data-board="slate"] {
+    --sq-light: #c8cdd5; --sq-dark: #5d6675; --sq-selected: #9fb0c8;
+    --sq-last-light: #b8c3d4; --sq-last-dark: #4f5a6b;
+}
+[data-board="candy"] {
+    --sq-light: #fff0f7; --sq-dark: #c8a7ff; --sq-selected: #ffb3d9;
+    --sq-last-light: #ffd6ea; --sq-last-dark: #b48cf2;
+}
+[data-board="neon"] {
+    --sq-light: #241c30; --sq-dark: #15101d; --sq-selected: rgb(var(--c-accent) / 0.55);
+    --sq-last-light: rgb(var(--c-accent) / 0.30); --sq-last-dark: rgb(var(--c-accent) / 0.25);
+    --coord-on-light: rgb(var(--c-accent)); --coord-on-dark: rgb(var(--c-accent));
+    --legal-color: rgb(var(--c-accent) / 0.55);
+}
+[data-board="neon"] .sq {
+    box-shadow: inset 0 0 0 0.5px rgb(var(--c-accent) / 0.35);
+}
+[data-board="neon"].board-box,
+[data-board="neon"].video-board-box {
+    box-shadow: 0 0 0 1px rgb(var(--c-accent) / 0.6), 0 0 24px rgb(var(--c-accent) / 0.35);
+}
+
+/* ===================================================================
+ * Figuren-Designs (Einstellungen → Figuren), gesetzt auf [data-pieces="…"]
+ * Abgeleitet vom Cburnett-Satz (BSD) durch Umfärben per CSS bzw. eigene Buchstaben-Figuren.
+ * =================================================================== */
+/* Neon: leuchtende Konturen wie im Logo */
+[data-pieces="neon"] .piece-w svg [fill="#fff"] { fill: rgb(var(--c-accent) / 0.08); }
+[data-pieces="neon"] .piece-w svg [stroke="#000"] { stroke: var(--neon-core); }
+[data-pieces="neon"] .piece-w svg [fill="#000"] { fill: var(--neon-core); }
+[data-pieces="neon"] .piece-w svg { filter: drop-shadow(0 0 1.5px rgb(var(--c-accent))) drop-shadow(0 0 4px rgb(var(--c-accent) / 0.8)); }
+[data-pieces="neon"] .piece-b svg [fill="#000"] { fill: rgba(10, 8, 14, 0.85); }
+[data-pieces="neon"] .piece-b svg [stroke="#000"] { stroke: rgb(var(--c-accent)); }
+[data-pieces="neon"] .piece-b svg [stroke="#ececec"] { stroke: rgb(var(--c-accent)); }
+[data-pieces="neon"] .piece-b svg [fill="#ececec"] { fill: rgb(var(--c-accent)); }
+[data-pieces="neon"] .piece-b svg { filter: drop-shadow(0 0 2px rgb(var(--c-accent) / 0.7)); }
+
+/* Gold & Silber */
+[data-pieces="gold"] .piece-w svg [fill="#fff"] { fill: url(#pc-gold); }
+[data-pieces="gold"] .piece-w svg [stroke="#000"] { stroke: #7a5410; }
+[data-pieces="gold"] .piece-w svg [fill="#000"] { fill: #7a5410; }
+[data-pieces="gold"] .piece-b svg [fill="#000"] { fill: url(#pc-silver); }
+[data-pieces="gold"] .piece-b svg [stroke="#000"] { stroke: #2b2f36; }
+[data-pieces="gold"] .piece-b svg [stroke="#ececec"] { stroke: #f4f6f8; }
+[data-pieces="gold"] .piece-b svg [fill="#ececec"] { fill: #f4f6f8; }
+[data-pieces="gold"] .piece-w svg, [data-pieces="gold"] .piece-b svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45)); }
+
+/* Pastell */
+[data-pieces="pastel"] .piece-w svg [fill="#fff"] { fill: #fff6d6; }
+[data-pieces="pastel"] .piece-w svg [stroke="#000"] { stroke: #7a6a8c; }
+[data-pieces="pastel"] .piece-w svg [fill="#000"] { fill: #7a6a8c; }
+[data-pieces="pastel"] .piece-b svg [fill="#000"] { fill: #6d5a8d; }
+[data-pieces="pastel"] .piece-b svg [stroke="#000"] { stroke: #3f3354; }
+[data-pieces="pastel"] .piece-b svg [stroke="#ececec"] { stroke: #f3e8ff; }
+[data-pieces="pastel"] .piece-b svg [fill="#ececec"] { fill: #f3e8ff; }
+
+/* Flach: ruhige, einfarbige Silhouetten */
+[data-pieces="flat"] .piece-w svg [fill="#fff"] { fill: #f8fafc; }
+[data-pieces="flat"] .piece-w svg [stroke="#000"] { stroke: #1e293b; stroke-width: 1.1; }
+[data-pieces="flat"] .piece-b svg [fill="#000"] { fill: #1e293b; }
+[data-pieces="flat"] .piece-b svg [stroke="#000"] { stroke: #1e293b; }
+[data-pieces="flat"] .piece-b svg [stroke="#ececec"] { stroke: transparent; }
+[data-pieces="flat"] .piece-b svg [fill="#ececec"] { fill: #f8fafc; }
+
+/* Buchstaben-Figuren (JS erzeugt das SVG) */
+.letter-piece text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-weight: 800; }
+
+/* Auswahl-Kacheln in den Einstellungen */
+.style-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(113, 113, 122, 0.5);
+    background: rgb(var(--c-ui-800));
+    color: #e4e4e7;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+.style-option[aria-checked="true"] {
+    border-color: rgb(var(--c-accent));
+    box-shadow: 0 0 0 2px rgb(var(--c-accent) / 0.45);
+}
+.style-preview {
+    width: 56px;
+    height: 28px;
+    border-radius: 4px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+}
+.style-preview .sq { cursor: default; }
+.piece-preview {
+    display: flex;
+    gap: 2px;
+    width: 64px;
+    height: 32px;
+    border-radius: 4px;
+    background: #c9c4bd;
+    align-items: center;
+    justify-content: center;
+}
+.piece-preview .piece-img { width: 30px; height: 30px; cursor: default; }
+.bg-preview {
+    width: 56px;
+    height: 28px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background-color: rgb(var(--c-ui-800));
+}
+
+/* Schwarze Dame/Turm haben im Original keine fill-Angabe (Standard schwarz) → mitfärben */
+[data-pieces="neon"] .piece-b svg > g:not([fill]) { fill: rgba(10, 8, 14, 0.85); }
+[data-pieces="gold"] .piece-b svg > g:not([fill]) { fill: url(#pc-silver); }
+[data-pieces="pastel"] .piece-b svg > g:not([fill]) { fill: #6d5a8d; }
+[data-pieces="flat"] .piece-b svg > g:not([fill]) { fill: #1e293b; }
