@@ -1,12 +1,51 @@
-/* chess.n9 – eigene Styles (Ergänzung zu tailwind.css) */
+/* Joker_checkmate.com – eigene Styles (Ergänzung zu tailwind.css) */
+
+/* ===== Farbdesigns: alle Farben laufen über diese Variablen (siehe Einstellungen) ===== */
+:root,
+html[data-theme="pink"] {
+    --c-accent: 236 72 153;      --c-accent-dark: 219 39 119;
+    --c-ui-900: 31 26 38;        --c-ui-800: 42 36 51;   --c-ui-700: 58 50 69;   --c-ui-600: 74 64 87;   --c-ui-500: 90 79 106;
+    --sq-light: #ffffff;         --sq-dark: #ee8fb7;
+    --sq-selected: #f472b6;      --sq-last-light: #fbcfe8;  --sq-last-dark: #e76fa5;
+    --neon-core: #ffd6ee;        --logo-hue: 0deg;
+}
+
+html[data-theme="green"] {
+    --c-accent: 34 197 94;       --c-accent-dark: 22 163 74;
+    --c-ui-900: 22 31 26;        --c-ui-800: 30 43 36;   --c-ui-700: 42 59 49;   --c-ui-600: 55 75 63;   --c-ui-500: 70 94 79;
+    --sq-light: #ffffff;         --sq-dark: #7fc79a;
+    --sq-selected: #4ade80;      --sq-last-light: #bbf7d0;  --sq-last-dark: #5fb27a;
+    --neon-core: #d1fadf;        --logo-hue: 172deg;
+}
+
+html[data-theme="blue"] {
+    --c-accent: 59 130 246;      --c-accent-dark: 37 99 235;
+    --c-ui-900: 22 27 38;        --c-ui-800: 31 38 53;   --c-ui-700: 43 53 72;   --c-ui-600: 57 69 91;   --c-ui-500: 72 86 112;
+    --sq-light: #ffffff;         --sq-dark: #8db3ec;
+    --sq-selected: #60a5fa;      --sq-last-light: #bfdbfe;  --sq-last-dark: #6c98de;
+    --neon-core: #dbeafe;        --logo-hue: -113deg;
+}
+
+html[data-theme="red"] {
+    --c-accent: 239 68 68;       --c-accent-dark: 220 38 38;
+    --c-ui-900: 36 24 26;        --c-ui-800: 49 33 35;   --c-ui-700: 66 45 48;   --c-ui-600: 82 58 61;   --c-ui-500: 99 72 75;
+    --sq-light: #ffffff;         --sq-dark: #ee9a9a;
+    --sq-selected: #f87171;      --sq-last-light: #fecaca;  --sq-last-dark: #e07272;
+    --neon-core: #fee2e2;        --logo-hue: 30deg;
+}
+
+.logo-themed {
+    filter: hue-rotate(var(--logo-hue));
+}
+
 :root {
-    --bg-main: #2a2433;
-    --bg-dark: #1f1a26;
-    --bg-surface: #3a3245;
-    --accent: #ec4899;
-    --accent-dark: #db2777;
-    --light-sq: #ffffff;
-    --dark-sq: #ee8fb7;
+    --bg-main: rgb(var(--c-ui-800));
+    --bg-dark: rgb(var(--c-ui-900));
+    --bg-surface: rgb(var(--c-ui-700));
+    --accent: rgb(var(--c-accent));
+    --accent-dark: rgb(var(--c-accent-dark));
+    --light-sq: var(--sq-light);
+    --dark-sq: var(--sq-dark);
 }
 
 body {
@@ -86,15 +125,15 @@ button:disabled {
 }
 
 .sq.selected {
-    background-color: #f472b6 !important;
+    background-color: var(--sq-selected) !important;
 }
 
 .sq.light.last-move {
-    background-color: #fbcfe8 !important;
+    background-color: var(--sq-last-light) !important;
 }
 
 .sq.dark.last-move {
-    background-color: #e76fa5 !important;
+    background-color: var(--sq-last-dark) !important;
 }
 
 .sq.in-check {
@@ -155,7 +194,7 @@ button:disabled {
     width: 14px;
     border-radius: 4px;
     overflow: hidden;
-    background-color: #1f1a26;
+    background-color: rgb(var(--c-ui-900));
     border: 1px solid rgba(255, 255, 255, 0.1);
     display: flex;
     flex-direction: column;
@@ -173,10 +212,10 @@ button:disabled {
     height: 6px;
 }
 ::-webkit-scrollbar-track {
-    background: #1f1a26;
+    background: rgb(var(--c-ui-900));
 }
 ::-webkit-scrollbar-thumb {
-    background: #5a4f6a;
+    background: rgb(var(--c-ui-500));
     border-radius: 3px;
 }
 
@@ -215,16 +254,16 @@ button:disabled {
 
 /* Startseite */
 .neon-text {
-    color: #ffd6ee;
-    text-shadow: 0 0 6px #ec4899, 0 0 18px rgba(236, 72, 153, 0.75), 0 0 36px rgba(236, 72, 153, 0.45);
+    color: var(--neon-core);
+    text-shadow: 0 0 6px rgb(var(--c-accent)), 0 0 18px rgb(var(--c-accent) / 0.75), 0 0 36px rgb(var(--c-accent) / 0.45);
 }
 
 .logo-glow {
-    box-shadow: 0 0 40px rgba(236, 72, 153, 0.35), 0 0 90px rgba(124, 58, 237, 0.25);
+    box-shadow: 0 0 40px rgb(var(--c-accent) / 0.35), 0 0 90px rgb(var(--c-accent-dark) / 0.25);
 }
 
 .feature-card {
-    background: #1f1a26;
+    background: rgb(var(--c-ui-900));
     border: 1px solid rgba(63, 63, 70, 0.6);
     border-radius: 0.5rem;
     padding: 1.1rem;
@@ -240,7 +279,33 @@ button:disabled {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(236, 72, 153, 0.15);
-    border: 1px solid rgba(236, 72, 153, 0.4);
+    background: rgb(var(--c-accent) / 0.15);
+    border: 1px solid rgb(var(--c-accent) / 0.4);
     font-size: 1.1rem;
+}
+
+/* Einstellungen */
+.theme-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.375rem;
+    border: 1px solid rgba(113, 113, 122, 0.5);
+    background: rgb(var(--c-ui-800));
+    color: #e4e4e7;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.theme-option[aria-checked="true"] {
+    border-color: rgb(var(--c-accent));
+    box-shadow: 0 0 0 2px rgb(var(--c-accent) / 0.45);
+}
+
+.theme-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    flex-shrink: 0;
 }

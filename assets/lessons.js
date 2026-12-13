@@ -469,7 +469,7 @@ const LESSONS = [
 /**
  * Erklärvideos des YouTube-Kanals ChessPage1 (https://www.youtube.com/@chesspage1real).
  * Nur Videos, die die jeweilige Eröffnung nachweislich behandeln (Titel bzw. Kapitel geprüft).
- * start = Startzeit in Sekunden (Kapitelbeginn), lang = Sprache des Videos.
+ * title = Originaltitel, chapter = Originalname des Kapitels (optional), start = Startzeit in Sekunden, lang = Sprache des Videos.
  * Lektionen ohne passendes Video zeigen stattdessen eine Kanalsuche.
  */
 const CHANNEL = {
@@ -481,11 +481,11 @@ const CHANNEL = {
 const LESSON_VIDEOS = {
     // Gambits
     evans_gambit: [
-        { id: 'SbezffGhdV4', start: 27, lang: 'en', title: 'Learn the Perfect Opening invented by AI (Evans-Gambit)' },
-        { id: 'uuYvBmYqONw', start: 0, lang: 'en', title: 'Anyone can DOMINATE: Best Openings (Kapitel „The Evans Gambit“)' }
+        { id: 'SbezffGhdV4', start: 27, lang: 'en', title: 'Learn the Perfect Opening invented by AI', chapter: 'The Evans Gambit opening' },
+        { id: 'uuYvBmYqONw', start: 0, lang: 'en', title: 'Anyone can DOMINATE: Best Openings', chapter: 'The Evans Gambit' }
     ],
     latvian_gambit: [
-        { id: 'BDpzZtV8XyE', start: 433, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz (Kapitel „Latvian Gambit“)' }
+        { id: 'BDpzZtV8XyE', start: 433, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz', chapter: 'Latvian Gambit' }
     ],
     // Eröffnungen
     vienna_game: [
@@ -504,19 +504,19 @@ const LESSON_VIDEOS = {
         { id: '0p_881Nwoo4', start: 0, lang: 'en', title: 'Learn the Caro-Kann in 8 Minutes' }
     ],
     french: [
-        { id: 'BDpzZtV8XyE', start: 250, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz (Kapitel „Grunfeld and French“)' }
+        { id: 'BDpzZtV8XyE', start: 250, lang: 'de', title: 'Die BESTEN Eröffnungen für Schwarz', chapter: 'Grunfeld and French' }
     ],
     kings_indian: [
-        { id: '5XyayUs6J1M', start: 0, lang: 'en', title: 'The ONLY Opening you need as Black (Königsindisch)' }
+        { id: '5XyayUs6J1M', start: 0, lang: 'en', title: 'The ONLY Opening you need as Black', chapter: 'Introduction to King’s Indian' }
     ],
     london_system: [
         { id: 'dksvHyyI_Vo', start: 0, lang: 'en', title: 'London System: One Opening against anything' }
     ],
     scandinavian: [
-        { id: 'uuYvBmYqONw', start: 211, lang: 'en', title: 'Anyone can DOMINATE: Best Openings (Kapitel „Scandinavian Defense“)' }
+        { id: 'uuYvBmYqONw', start: 211, lang: 'en', title: 'Anyone can DOMINATE: Best Openings', chapter: 'Scandinavian Defense' }
     ],
     italian: [
-        { id: 'Ra7rMXzUCOI', start: 0, lang: 'de', title: 'Gebratene Leber Attacke (Angriffsvariante der Italienischen Partie)' }
+        { id: 'Ra7rMXzUCOI', start: 0, lang: 'de', title: 'Gebratene Leber Attacke | Funktioniert am besten unter 1000 Elo' }
     ]
 };
 

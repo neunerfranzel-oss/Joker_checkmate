@@ -58,3 +58,11 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - **Vorschlagspfeile (türkis, gestrichelt):** „Tipp“ (Lern- und Bot-Modus), Coach-Warnung „Besser wäre …“, Abweichen von der Hauptlinie und Klick auf einen Zug der Zugfolge (nächster Hauptlinienzug). Der Pfeil bleibt nach „Zug zurücknehmen“ stehen.
 - **Rochade:** war bereits vollständig vorhanden (chess.js prüft alle Regeln). Neu: König auf eigenen Turm klicken oder ziehen; Turmfeld wird als Ziel markiert; Anzeige der Rochaderechte unter dem Brett.
 - **Getestet:** Pfeile/Markierungen inkl. Umschalten und Löschen, gedrehtes Brett, Stift-Modus mit Maus und Touch-Emulation (Pixel 7), Rochade per Turm-Klick, Vorschlagspfeile; Regressionstest für Bots/Coach.
+
+## 7. Erweiterung Dezember 2026: Einstellungen, Sprachen, Farbdesigns, neuer Name
+
+- **Name:** App heisst jetzt „Joker_checkmate.com“ (Kopfzeile, Titel, Info, Fusszeile, Lizenz). Logo ohne „N9“ (Königsfuss symmetrisch ergänzt).
+- **Einstellungen (⚙️ oben rechts):** Sprache und Design, sofort wirksam, im Browser gespeichert; Startwert der Sprache aus den Browsereinstellungen.
+- **Sprachen:** Deutsch, Dänisch, Englisch (UK), Englisch (US, automatisch aus UK abgeleitet: Defense, center, color …). Übersetzt sind alle statischen Texte, alle Meldungen von Coach und Bots, Badges, Video-Bereich, Startseite und alle 22 Lektionen (Name, Kurztext, Idee, Plan, jeder Zugkommentar). Zugnotation passt sich an (S/L/T/D bzw. N/B/R/Q). Sprachwechsel lässt eine laufende Partie unverändert; auch die aktuell angezeigte Coach-Meldung wird neu übersetzt.
+- **Farbdesigns Pink/Grün/Blau/Rot:** alle Farben über CSS-Variablen (Tailwind-Theme `accent`/`ui`); Brett, Markierungen, Hintergrund, Knöpfe, Favicon und – per Farbtonverschiebung – das Logo folgen dem Design.
+- **Tests:** zusätzlicher Test `tests/i18n.test.js` (gleiche Schlüssel in allen Sprachen, gleiche Platzhalter, alle verwendeten Schlüssel vorhanden, Lektionen vollständig übersetzt, US-Schreibweise).

@@ -1,5 +1,5 @@
 /**
- * chess.n9 – Anwendungslogik
+ * Joker_checkmate.com – Anwendungslogik
  * Benötigt: vendor/chess.js (0.10.3), assets/pieces.js, assets/lessons.js
  */
 (function () {
@@ -111,10 +111,38 @@
      * ===================================================================== */
     const $ = id => document.getElementById(id);
 
+    /* ---------- Sprache ---------- */
+    const t = (key, vars) => I18N.t(key, vars);
+    const langBase = () => (I18N.getLanguage().startsWith('en') ? 'en' : I18N.getLanguage());
+
+    /** Zug in der Notation der aktiven Sprache (Deutsch/Dänisch: S L T D, Englisch: N B R Q). */
     function toDeSan(san) {
+        if (langBase() === 'en') return san;
         return san
             .replace(/^N/, 'S').replace(/^B/, 'L').replace(/^R/, 'T').replace(/^Q/, 'D')
             .replace(/=N/, '=S').replace(/=B/, '=L').replace(/=R/, '=T').replace(/=Q/, '=D');
+    }
+
+    /** Lektionstext (name, summary, idea, plan) in der aktiven Sprache, Fallback Deutsch. */
+    function lx(lesson, field) {
+        const base = langBase();
+        if (base === 'de') return lesson[field];
+        const tr = LESSON_TEXT[base] && LESSON_TEXT[base][lesson.id];
+        const v = tr && tr[field] ? tr[field] : lesson[field];
+        return I18N.getLanguage() === 'en-US' ? I18N.toUsSpelling(v) : v;
+    }
+
+    /** Zugkommentar Nr. idx der Lektion in der aktiven Sprache. */
+    function noteOf(lesson, idx) {
+        const base = langBase();
+        if (base === 'de') return lesson.moves[idx].note;
+        const tr = LESSON_TEXT[base] && LESSON_TEXT[base][lesson.id];
+        const v = tr && tr.notes && tr.notes[idx] ? tr.notes[idx] : lesson.moves[idx].note;
+        return I18N.getLanguage() === 'en-US' ? I18N.toUsSpelling(v) : v;
+    }
+
+    function fmtPawns(cp) {
+        return (cp / 100).toLocaleString(I18N.getLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     }
 
     function clearPending() {
@@ -127,12 +155,17 @@
         if (alert) alert.classList.add('hidden');
     }
 
-    function setMoveBadge(label, styleType) {
+    let lastBadge = { key: 'badge.book', style: 'good' };
+    let lastFeedback = { key: 'fb.firstMove', vars: null };
+
+    /** Badge über Sprachschlüssel setzen (wird beim Sprachwechsel neu übersetzt). */
+    function setMoveBadge(key, styleType) {
+        lastBadge = { key, style: styleType };
         const badge = $('move-badge');
-        badge.textContent = label;
+        badge.textContent = t(key);
         const styles = {
             gambit: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-            good: 'bg-[#ec4899]/20 text-[#ec4899] border border-[#ec4899]/40',
+            good: 'bg-accent/20 text-accent border border-accent/40',
             mistake: 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
             info: 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
         };
@@ -140,16 +173,18 @@
     }
 
     function setBookBadge(moveItem) {
-        if (moveItem && moveItem.sac) setMoveBadge('⚔️ GAMBIT-OPFER', 'gambit');
-        else setMoveBadge('★ BUCHZUG', 'good');
+        if (moveItem && moveItem.sac) setMoveBadge('badge.gambit', 'gambit');
+        else setMoveBadge('badge.book', 'good');
     }
 
-    function updatePracticeText(msg) {
-        $('practice-feedback').textContent = msg;
+    /** Coach-/Statusmeldung über Sprachschlüssel (Funktionswerte werden beim Sprachwechsel neu ausgewertet). */
+    function updatePracticeText(key, vars = null) {
+        lastFeedback = { key, vars };
+        $('practice-feedback').textContent = t(key, vars);
     }
 
     function updatePracticeProgress() {
-        $('practice-progress').textContent = `Zug ${stepIndex} von ${currentLesson.moves.length}`;
+        $('practice-progress').textContent = t('pr.progress', { n: stepIndex, total: currentLesson.moves.length });
     }
 
     function refreshBoardUi() {
@@ -177,7 +212,7 @@
         renderStartPage();
     }
 
-    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-[#ec4899] text-[#1f1a26] transition';
+    const NAV_ACTIVE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-accent text-ui-900 transition';
     const NAV_IDLE = 'px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition';
 
     function selectMode(mode) {
@@ -198,7 +233,7 @@
             const btn = $(`filter-${f}`);
             if (!btn) return;
             btn.className = f === filter
-                ? 'px-3 py-1 rounded text-xs font-semibold bg-[#3a3245] text-white transition'
+                ? 'px-3 py-1 rounded text-xs font-semibold bg-ui-700 text-white transition'
                 : 'px-3 py-1 rounded text-xs font-semibold text-zinc-400 hover:text-white transition';
         });
         renderLessonSelector();
@@ -215,9 +250,10 @@
             if (listFilter === 'w' && item.color !== 'w') return false;
             if (listFilter === 'b' && item.color !== 'b') return false;
             if (query) {
-                return item.name.toLowerCase().includes(query) ||
+                return lx(item, 'name').toLowerCase().includes(query) ||
+                    item.name.toLowerCase().includes(query) ||
                     item.eco.toLowerCase().includes(query) ||
-                    item.summary.toLowerCase().includes(query);
+                    lx(item, 'summary').toLowerCase().includes(query);
             }
             return true;
         });
@@ -225,7 +261,7 @@
         if (items.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'col-span-full text-xs text-zinc-400 py-4 text-center';
-            empty.textContent = 'Keine passenden Einträge gefunden.';
+            empty.textContent = t('list.empty');
             box.appendChild(empty);
             return;
         }
@@ -238,15 +274,15 @@
             btn.onclick = () => loadLesson(item.id);
             btn.className = 'text-left px-3 py-2 rounded-md border text-xs transition flex items-center justify-between gap-2 ' +
                 (active
-                    ? 'bg-[#ec4899]/15 border-[#ec4899] text-white font-semibold'
-                    : 'bg-[#2a2433] border-zinc-700/50 text-zinc-300 hover:bg-[#3a3245]');
+                    ? 'bg-accent/15 border-accent text-white font-semibold'
+                    : 'bg-ui-800 border-zinc-700/50 text-zinc-300 hover:bg-ui-700');
             if (active) btn.setAttribute('aria-current', 'true');
 
             const name = document.createElement('span');
             name.className = 'truncate';
-            name.textContent = item.name;
+            name.textContent = lx(item, 'name');
             const tag = document.createElement('span');
-            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-[#ec4899] font-bold' : 'text-zinc-500');
+            tag.className = 'shrink-0 text-[11px] ' + (done ? 'text-accent font-bold' : 'text-zinc-500');
             tag.textContent = done ? '✓' : item.eco;
             btn.append(name, tag);
             box.appendChild(btn);
@@ -258,7 +294,7 @@
         ['explain', 'practice', 'video'].forEach(t => {
             const btn = $(`ctab-${t}`);
             btn.className = t === tab
-                ? 'py-2.5 text-center border-b-2 border-[#ec4899] text-white transition'
+                ? 'py-2.5 text-center border-b-2 border-accent text-white transition'
                 : 'py-2.5 text-center border-b-2 border-transparent text-zinc-400 hover:text-white transition';
             btn.setAttribute('aria-selected', String(t === tab));
             $(`cpanel-${t}`).classList.toggle('hidden', t !== tab);
@@ -338,8 +374,8 @@
         const last = LESSONS.find(l => l.id === lastId);
         const cont = $('start-continue');
         cont.classList.toggle('hidden', !last);
-        if (last) cont.textContent = `Weiterlernen: ${last.name}`;
-        $('start-last').textContent = last ? `Zuletzt geöffnet: ${last.name} (${last.eco})` : 'Noch keine Lektion geöffnet – starte mit einer Eröffnung oder einem Gambit.';
+        if (last) cont.textContent = t('start.continue', { name: lx(last, 'name') });
+        $('start-last').textContent = last ? t('start.last', { name: lx(last, 'name'), eco: last.eco }) : t('start.none');
 
         [['start-list-openings', openings], ['start-list-gambits', gambits]].forEach(([boxId, list]) => {
             const box = $(boxId);
@@ -349,10 +385,10 @@
                 b.type = 'button';
                 b.onclick = () => openLessonFromStart(l.id);
                 b.className = 'px-2.5 py-1.5 rounded-md text-xs border transition ' + (done(l)
-                    ? 'bg-[#ec4899]/15 border-[#ec4899]/60 text-white'
-                    : 'bg-[#2a2433] border-zinc-700/60 text-zinc-300 hover:bg-[#3a3245]');
-                b.textContent = (done(l) ? '✓ ' : '') + l.name;
-                b.title = `${l.eco} · ${l.summary}`;
+                    ? 'bg-accent/15 border-accent/60 text-white'
+                    : 'bg-ui-800 border-zinc-700/60 text-zinc-300 hover:bg-ui-700');
+                b.textContent = (done(l) ? '✓ ' : '') + lx(l, 'name');
+                b.title = `${l.eco} · ${lx(l, 'summary')}`;
                 box.appendChild(b);
             });
         });
@@ -383,27 +419,7 @@
         playerColor = found.color;
         orientation = found.color;
 
-        $('lesson-type-label').textContent = found.type === 'gambit' ? 'Gambit' : 'Eröffnung';
-        $('lesson-eco').textContent = found.eco;
-        $('lesson-side-label').textContent = found.color === 'w' ? 'Du spielst Weiß' : 'Du spielst Schwarz';
-        $('lesson-title').textContent = found.name;
-        $('lesson-summary').textContent = found.summary;
-        $('explain-idea').textContent = found.idea;
-        $('explain-plan').textContent = found.plan;
-
-        const movesWrap = $('explain-moves');
-        movesWrap.innerHTML = '';
-        found.moves.forEach((m, idx) => {
-            const moveNo = idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : '';
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.onclick = () => previewMoveOnBoard(idx);
-            chip.className = 'px-2 py-1 rounded bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 text-zinc-200 transition';
-            chip.textContent = `${moveNo}${toDeSan(m.san)}`;
-            movesWrap.appendChild(chip);
-        });
-
-        $('yt-search-btn').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(found.ytSearch)}`;
+        renderLessonCard();
         $('yt-container').classList.add('hidden');
         $('yt-container').innerHTML = '';
         $('yt-input').value = '';
@@ -414,6 +430,33 @@
         renderLessonSelector();
         resetLessonBoard();
         renderVideoBoard();
+    }
+
+    /** Texte der Lernkarte (sprachabhängig) für die aktuelle Lektion. */
+    function renderLessonCard() {
+        const found = currentLesson;
+        $('lesson-type-label').textContent = t(found.type === 'gambit' ? 'card.gambit' : 'card.opening');
+        $('lesson-eco').textContent = found.eco;
+        $('lesson-side-label').textContent = t(found.color === 'w' ? 'card.side.w' : 'card.side.b');
+        $('lesson-title').textContent = lx(found, 'name');
+        $('lesson-summary').textContent = lx(found, 'summary');
+        $('explain-idea').textContent = lx(found, 'idea');
+        $('explain-plan').textContent = lx(found, 'plan');
+
+        const movesWrap = $('explain-moves');
+        movesWrap.innerHTML = '';
+        found.moves.forEach((m, idx) => {
+            const moveNo = idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : '';
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.onclick = () => previewMoveOnBoard(idx);
+            chip.className = 'px-2 py-1 rounded bg-ui-800 hover:bg-ui-700 border border-zinc-700/60 text-zinc-200 transition';
+            chip.textContent = `${moveNo}${toDeSan(m.san)}`;
+            movesWrap.appendChild(chip);
+        });
+
+        const query = langBase() === 'de' ? found.ytSearch : `${lx(found, 'name')} ${t('vid.searchSuffix')}`;
+        $('yt-search-btn').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
     }
 
     function previewMoveOnBoard(targetIdx) {
@@ -434,9 +477,10 @@
         setBookBadge(item);
         refreshBoardUi();
         updatePracticeProgress();
-        updatePracticeText(stepIndex >= currentLesson.moves.length
-            ? `${item.note} Ende der Hauptlinie – „Reset“ zum Üben oder gegen einen Bot weiterspielen.`
-            : `${item.note} Nächster Hauptlinienzug: ${toDeSan(next.san)} (türkiser Pfeil).`);
+        const lesson = currentLesson;
+        const noteFn = () => noteOf(lesson, targetIdx);
+        if (stepIndex >= lesson.moves.length) updatePracticeText('fb.previewEnd', { note: noteFn });
+        else updatePracticeText('fb.previewNext', { note: noteFn, move: () => toDeSan(next.san) });
     }
 
     /* ========================================================================
@@ -451,14 +495,16 @@
         return `Bot ${elo / 100} (${elo} Elo)`;
     }
 
-    function setEngineStatus(text) {
-        $('engine-status').textContent = text;
+    let engineStatusKey = 'pr.engineIdle';
+    function setEngineStatus(key) {
+        engineStatusKey = key;
+        $('engine-status').textContent = t(key);
     }
 
     function watchEngine(engine) {
         engine.init()
-            .then(() => setEngineStatus('Engine: Stockfish 18 lite bereit'))
-            .catch(() => setEngineStatus('Engine nicht verfügbar – eingebaute Ersatz-KI aktiv'));
+            .then(() => setEngineStatus('pr.engineReady'))
+            .catch(() => setEngineStatus('pr.engineFail'));
     }
 
     /**
@@ -508,7 +554,7 @@
         if (!isAiMode || chess.game_over() || chess.turn() === playerColor || busy || coachPending) return;
         const token = gameToken;
         busy = true;
-        updatePracticeText(`${botName(botElo)} überlegt...`);
+        updatePracticeText('fb.botThinks', { bot: botName(botElo) });
         const started = Date.now();
         let mv = null;
         try {
@@ -528,7 +574,8 @@
         hintMove = null;
         playTone(res.captured ? 'capture' : 'move');
         refreshBoardUi();
-        if (!checkEnd()) updatePracticeText(`${botName(botElo)} spielte ${toDeSan(res.san)}. Du bist am Zug.`);
+        const san = res.san;
+        if (!checkEnd()) updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
     }
 
     /* ---------- Coach ---------- */
@@ -545,20 +592,19 @@
     function updateCoachHint() {
         const hint = $('coach-level-hint');
         if (!coachOn) {
-            hint.textContent = 'Coach ist aus: keine Hinweise, der Bot antwortet sofort.';
+            hint.textContent = t('coach.off');
             return;
         }
-        hint.textContent = `Coach ${coachElo} Elo: meldet sich ab ca. ${(coachThreshold(coachElo) / 100).toFixed(1)} Bauern Verlust ` +
-            `und rechnet ${coachDepth(coachElo)} Halbzüge tief. Er erinnert nur – du entscheidest.`;
+        hint.textContent = t('coach.on', { elo: coachElo, pawns: fmtPawns(coachThreshold(coachElo)), depth: coachDepth(coachElo) });
     }
 
     function classifyLoss(loss) {
-        if (loss <= 15) return { label: '★ BESTER ZUG', style: 'good' };
-        if (loss <= 40) return { label: '✓ AUSGEZEICHNET', style: 'good' };
-        if (loss <= 80) return { label: '● GUT', style: 'info' };
-        if (loss <= 180) return { label: '?! UNGENAUIGKEIT', style: 'mistake' };
-        if (loss <= 350) return { label: '? FEHLER', style: 'mistake' };
-        return { label: '?? GROBER FEHLER', style: 'mistake' };
+        if (loss <= 15) return { label: 'badge.best', style: 'good' };
+        if (loss <= 40) return { label: 'badge.excellent', style: 'good' };
+        if (loss <= 80) return { label: 'badge.good', style: 'info' };
+        if (loss <= 180) return { label: 'badge.inaccuracy', style: 'mistake' };
+        if (loss <= 350) return { label: 'badge.mistake', style: 'mistake' };
+        return { label: 'badge.blunder', style: 'mistake' };
     }
 
     const clampScore = s => Math.max(-2000, Math.min(2000, s));
@@ -607,11 +653,13 @@
         }
     }
 
-    function showCoachAlert(text, onContinue) {
+    let lastAlert = null;
+    function showCoachAlert(key, vars, onContinue) {
         coachPending = { onContinue };
-        $('coach-alert-text').textContent = text;
+        lastAlert = { key, vars };
+        $('coach-alert-text').textContent = t(key, vars);
         $('coach-alert').classList.remove('hidden');
-        updatePracticeText('Der Coach hat einen Hinweis für dich.');
+        updatePracticeText('fb.coachHasHint');
     }
 
     function hideCoachAlert() {
@@ -633,9 +681,9 @@
         chess.undo();
         // Der Vorschlagspfeil (besserer Zug / Hauptlinie) bleibt nach dem Zurücknehmen sichtbar.
         syncLessonState();
-        setMoveBadge('↺ ZURÜCKGENOMMEN', 'info');
+        setMoveBadge('badge.takenBack', 'info');
         refreshBoardUi();
-        updatePracticeText('Zug zurückgenommen – du bist wieder am Zug.');
+        updatePracticeText('fb.takenBackTurn');
     }
 
     /** Nach Zurücknehmen: Ist die Stellung wieder auf der Hauptlinie, geht es im Lernmodus weiter. */
@@ -655,12 +703,16 @@
     /* ---------- Modi ---------- */
 
     function showLessonUi() {
-        $('practice-mode-tag').textContent = 'Lernmodus';
+        modeTag = { key: 'pr.modeLearn' };
+        $('practice-mode-tag').textContent = t('pr.modeLearn');
     }
 
-    function showBotUi(label) {
-        $('practice-mode-tag').textContent = label || `Gegen ${botName(botElo)}`;
-        $('practice-progress').textContent = offBook ? 'Eigene Variante' : 'Freies Spiel';
+    let modeTag = { key: 'pr.modeLearn' };
+    /** Modus-Anzeige im Bot-Spiel; key optional (z. B. 'pr.modeOffBook'). */
+    function showBotUi(key) {
+        modeTag = key ? { key } : { key: 'pr.modeBot', vars: { bot: () => botName(botElo) } };
+        $('practice-mode-tag').textContent = t(modeTag.key, modeTag.vars);
+        $('practice-progress').textContent = t(offBook ? 'pr.ownLine' : 'pr.free');
     }
 
     function resetLessonBoard() {
@@ -678,15 +730,15 @@
         $('practice-complete-box').classList.add('hidden');
         clearUserAnnotations();
         showLessonUi();
-        setMoveBadge('★ BUCHZUG', 'good');
+        setMoveBadge('badge.book', 'good');
         refreshBoardUi();
         updatePracticeProgress();
 
         if (playerColor === 'b') {
-            updatePracticeText('Der Gegner zieht den ersten Zug für Weiß...');
+            updatePracticeText('fb.oppFirst');
             pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
         } else {
-            updatePracticeText('Führe den ersten Zug auf dem Brett aus.');
+            updatePracticeText('fb.firstMove');
         }
     }
 
@@ -716,8 +768,10 @@
         refreshBoardUi();
         updatePracticeProgress();
 
-        if (stepIndex >= currentLesson.moves.length) completeLesson();
-        else updatePracticeText(`${moveItem.note} Du bist am Zug.`);
+        const lesson = currentLesson;
+        const idx = stepIndex - 1;
+        if (stepIndex >= lesson.moves.length) completeLesson();
+        else updatePracticeText('fb.yourTurnNote', { note: () => noteOf(lesson, idx) });
     }
 
     function completeLesson() {
@@ -726,8 +780,8 @@
         saveLearned();
         updateProgress();
         renderLessonSelector();
-        setMoveBadge('★ LINIE GEMEISTERT', 'good');
-        updatePracticeText('Zugfolge abgeschlossen. Du kannst jetzt gegen einen Bot weiterspielen oder erneut üben.');
+        setMoveBadge('badge.lineDone', 'good');
+        updatePracticeText('fb.lineDone');
         $('practice-complete-box').classList.remove('hidden');
     }
 
@@ -738,7 +792,7 @@
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
         showBotUi();
-        setMoveBadge('● FREIES SPIEL', 'info');
+        setMoveBadge('badge.free', 'info');
         hintMove = null;
         renderBoard();
         updateTurnLabels();
@@ -746,7 +800,7 @@
 
         if (checkEnd()) return;
         if (chess.turn() !== playerColor) botTurn();
-        else updatePracticeText(`Du spielst jetzt gegen ${botName(botElo)} weiter.`);
+        else updatePracticeText('fb.nowVsBot', { bot: botName(botElo) });
     }
 
     /** Neue Partie ab Grundstellung; du spielst die Farbe, die unten steht. */
@@ -764,11 +818,11 @@
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
         showBotUi();
-        setMoveBadge('● NEUE PARTIE', 'info');
+        setMoveBadge('badge.newGame', 'info');
         refreshBoardUi();
         watchEngine(botEngine);
         if (playerColor === 'b') botTurn();
-        else updatePracticeText(`Neue Partie gegen ${botName(botElo)} – du spielst Weiß.`);
+        else updatePracticeText('fb.newGame', { bot: botName(botElo), color: () => t('color.w') });
     }
 
     /* ========================================================================
@@ -888,11 +942,11 @@
         const field = chess.fen().split(' ')[2];
         const side = (k, q) => {
             const r = [];
-            if (field.includes(k)) r.push('kurz');
-            if (field.includes(q)) r.push('lang');
+            if (field.includes(k)) r.push(t('board.castleShort'));
+            if (field.includes(q)) r.push(t('board.castleLong'));
             return r.length ? r.join(' + ') : '–';
         };
-        $('castle-rights').textContent = `Rochaderechte: Weiss ${side('K', 'Q')} · Schwarz ${side('k', 'q')}`;
+        $('castle-rights').textContent = t('board.castle', { w: side('K', 'Q'), b: side('k', 'q') });
     }
 
     /* ---------- Markierungen & Pfeile (Zug-Vorauswahl) ---------- */
@@ -1159,7 +1213,9 @@
                 if (stepIndex >= currentLesson.moves.length) {
                     completeLesson();
                 } else {
-                    updatePracticeText(`${expected.note} Der Gegner antwortet...`);
+                    const lesson = currentLesson;
+                    const idx = stepIndex - 1;
+                    updatePracticeText('fb.oppReplies', { note: () => noteOf(lesson, idx) });
                     pendingTimer = setTimeout(playOpponentStep, OPPONENT_DELAY_MS);
                 }
                 return;
@@ -1171,8 +1227,8 @@
             playTone(moveObj.captured ? 'capture' : 'move');
             offBook = true;
             isAiMode = true;
-            showBotUi('Abseits der Hauptlinie');
-            setMoveBadge('? NICHT DIE HAUPTLINIE', 'mistake');
+            showBotUi('pr.modeOffBook');
+            setMoveBadge('badge.notMain', 'mistake');
             refreshBoardUi();
             if (checkEnd()) return;
             remindMainLine(fenBefore, moveObj, expected);
@@ -1192,40 +1248,44 @@
     async function remindMainLine(fenBefore, moveObj, expected) {
         hintMove = moveArrowFromSan(fenBefore, expected.san);
         renderAnnotations();
-        const reminder = `Erinnerung: In der Hauptlinie spielt man hier ${toDeSan(expected.san)} – ${expected.note.replace(/[.!]\s*$/, '')}`;
+        const lesson = currentLesson;
+        const idx = lesson.moves.indexOf(expected);
+        const moveFn = () => toDeSan(expected.san);
+        const noteFn = () => noteOf(lesson, idx).replace(/[.!]\s*$/, '');
         if (!coachOn) {
-            updatePracticeText(`Du hast die Hauptlinie verlassen (sie ginge mit ${toDeSan(expected.san)} weiter). ${botName(botElo)} übernimmt.`);
+            updatePracticeText('fb.offBookNoCoach', { move: moveFn, bot: botName(botElo) });
             watchEngine(botEngine);
             botTurn();
             return;
         }
         const token = gameToken;
         busy = true;
-        updatePracticeText('Coach prüft deinen Zug...');
+        updatePracticeText('fb.coachChecking');
         watchEngine(coachEngine);
         const res = await analyseMove(fenBefore, moveObj.san);
         if (token !== gameToken) return;
         busy = false;
-        let verdict = '';
+        let verdict = () => '';
         if (res) {
-            verdict = res.loss < coachThreshold(coachElo)
-                ? ' Laut Engine ist dein Zug aber spielbar.'
-                : ` Laut Engine verlierst du damit etwa ${(res.loss / 100).toFixed(1)} Bauern.`;
+            const loss = res.loss;
+            verdict = loss < coachThreshold(coachElo)
+                ? () => t('fb.verdictOk')
+                : () => t('fb.verdictBad', { loss: fmtPawns(loss) });
         }
-        showCoachAlert(`${reminder}.${verdict} Zurücknehmen oder mit eigener Variante gegen ${botName(botElo)} weiterspielen?`,
+        showCoachAlert('fb.remind', { move: moveFn, note: noteFn, verdict, bot: botName(botElo) },
             () => { watchEngine(botEngine); botTurn(); });
     }
 
     /** Bot-Modus: Coach prüft den Zug; bei einem Fehler erinnert er, ansonsten zieht der Bot. */
     async function reviewMoveThenBot(fenBefore, moveObj) {
         if (!coachOn) {
-            setMoveBadge('● GESPIELT', 'info');
+            setMoveBadge('badge.played', 'info');
             botTurn();
             return;
         }
         const token = gameToken;
         busy = true;
-        updatePracticeText('Coach prüft deinen Zug...');
+        updatePracticeText('fb.coachChecking');
         watchEngine(coachEngine);
         const res = await analyseMove(fenBefore, moveObj.san);
         if (token !== gameToken) return;
@@ -1233,14 +1293,16 @@
         const verdict = classifyLoss(res.loss);
         const warn = res.loss >= coachThreshold(coachElo) && res.bestSan && res.bestSan !== moveObj.san;
         // Meldet sich der Coach, zeigt das Badge mindestens „Ungenauigkeit“ (sonst widersprüchlich).
-        if (warn && verdict.style !== 'mistake') setMoveBadge('?! UNGENAUIGKEIT', 'mistake');
+        if (warn && verdict.style !== 'mistake') setMoveBadge('badge.inaccuracy', 'mistake');
         else setMoveBadge(verdict.label, verdict.style);
         if (warn) {
             hintMove = moveArrowFromSan(fenBefore, res.bestSan);
             renderAnnotations();
-            showCoachAlert(
-                `Achtung: ${toDeSan(moveObj.san)} kostet etwa ${(res.loss / 100).toFixed(1)} Bauern. ` +
-                `Besser wäre ${toDeSan(res.bestSan)}. Du kannst zurücknehmen oder trotzdem weiterspielen.`,
+            const playedSan = moveObj.san;
+            const bestSan = res.bestSan;
+            const loss = res.loss;
+            showCoachAlert('fb.warn',
+                { move: () => toDeSan(playedSan), best: () => toDeSan(bestSan), loss: () => fmtPawns(loss) },
                 () => botTurn());
             return;
         }
@@ -1251,13 +1313,13 @@
         const modal = $('promo-modal');
         const opts = $('promo-options');
         opts.innerHTML = '';
-        const names = { q: 'Dame', r: 'Turm', b: 'Läufer', n: 'Springer' };
+        const names = { q: t('piece.q'), r: t('piece.r'), b: t('piece.b'), n: t('piece.n') };
         ['q', 'r', 'b', 'n'].forEach(t => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.title = names[t];
             btn.setAttribute('aria-label', names[t]);
-            btn.className = 'w-12 h-12 rounded bg-[#2a2433] hover:bg-[#ec4899] p-1 transition';
+            btn.className = 'w-12 h-12 rounded bg-ui-800 hover:bg-accent p-1 transition';
             btn.innerHTML = PIECES[color + t.toUpperCase()];
             btn.onclick = () => {
                 modal.classList.add('hidden');
@@ -1276,16 +1338,17 @@
             const match = chess.moves({ verbose: true }).find(m => m.san === expected.san);
             if (match) {
                 hintMove = { from: match.from, to: match.to };
-                setMoveBadge('💡 TIPP', 'info');
+                setMoveBadge('badge.hint', 'info');
                 renderBoard();
-                updatePracticeText(`Tipp: Ziehe von ${match.from} nach ${match.to} (${toDeSan(expected.san)}).`);
+                const san = expected.san;
+                updatePracticeText('fb.hintLesson', { from: match.from, to: match.to, move: () => toDeSan(san) });
             }
             return;
         }
         // Bot-Modus: Coach-Engine schlägt den besten Zug vor.
         const token = gameToken;
         busy = true;
-        updatePracticeText('Coach sucht einen guten Zug...');
+        updatePracticeText('fb.hintSearching');
         watchEngine(coachEngine);
         let move = null;
         try {
@@ -1304,9 +1367,10 @@
         if (!move) return;
         const v = chess.moves({ verbose: true }).find(m => m.from === move.from && m.to === move.to);
         hintMove = { from: move.from, to: move.to };
-        setMoveBadge('💡 TIPP', 'info');
+        setMoveBadge('badge.hint', 'info');
         renderBoard();
-        updatePracticeText(`Tipp vom Coach: ${v ? toDeSan(v.san) : move.from + '-' + move.to} (${move.from} → ${move.to}).`);
+        const hintSan = v ? v.san : null;
+        updatePracticeText('fb.hintCoach', { move: () => (hintSan ? toDeSan(hintSan) : `${move.from}-${move.to}`), from: move.from, to: move.to });
     }
 
     function undoLastMove() {
@@ -1330,9 +1394,9 @@
         if (!isAiMode) {
             $('practice-complete-box').classList.add('hidden');
             updatePracticeProgress();
-            setMoveBadge('★ BUCHZUG', 'good');
+            setMoveBadge('badge.book', 'good');
         }
-        updatePracticeText('Zug zurückgenommen.');
+        updatePracticeText('fb.takenBack');
         refreshBoardUi();
         // Beim Schwarz-Training steht nach dem Zurücknehmen evtl. wieder Weiss am Zug.
         scheduleOpponentIfNeeded();
@@ -1346,20 +1410,22 @@
     }
 
     function updateTurnLabels() {
-        $('turn-label').textContent = chess.turn() === 'w' ? 'Weiß am Zug' : 'Schwarz am Zug';
-        const you = playerColor === 'w' ? 'Weiß' : 'Schwarz';
-        const opp = playerColor === 'w' ? 'Schwarz' : 'Weiß';
+        $('turn-label').textContent = t(chess.turn() === 'w' ? 'board.turn.w' : 'board.turn.b');
+        const you = t(playerColor === 'w' ? 'color.w' : 'color.b');
+        const opp = t(playerColor === 'w' ? 'color.b' : 'color.w');
         // Unten steht immer die Seite, aus deren Sicht das Brett gezeigt wird.
         const bottomIsPlayer = orientation === playerColor;
-        $('player-label').textContent = bottomIsPlayer ? `Du (${you})` : `Gegner (${opp})`;
-        $('opponent-label').textContent = bottomIsPlayer ? `Gegner (${opp})` : `Du (${you})`;
+        const youTxt = t('board.you', { color: you });
+        const oppTxt = t('board.opponent', { color: opp });
+        $('player-label').textContent = bottomIsPlayer ? youTxt : oppTxt;
+        $('opponent-label').textContent = bottomIsPlayer ? oppTxt : youTxt;
     }
 
     function renderNotation() {
         const box = $('practice-notation');
         const hist = chess.history();
         if (!hist.length) {
-            box.textContent = 'Noch keine Züge gespielt.';
+            box.textContent = t('pr.noMoves');
             return;
         }
         const parts = [];
@@ -1428,14 +1494,14 @@
         const bar = $('adv-white');
         if (Math.abs(cp) >= MATE_SCORE) {
             bar.style.height = cp > 0 ? '100%' : '0%';
-            $('adv-text').textContent = cp > 0 ? 'Matt (Weiß)' : 'Matt (Schwarz)';
+            $('adv-text').textContent = t(cp > 0 ? 'board.mateW' : 'board.mateB');
             return;
         }
         const pawns = cp / 100;
         const bounded = Math.max(-8, Math.min(8, pawns));
         bar.style.height = `${Math.round(((bounded + 8) / 16) * 100)}%`;
         $('adv-text').textContent = `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
-        $('adv-text').title = 'Bewertung (Material + Figurenstellung) in Bauerneinheiten';
+        $('adv-text').title = t('board.evalTitle');
     }
 
     /**
@@ -1503,18 +1569,18 @@
         if (!chess.game_over()) return false;
         playTone('done');
         if (chess.in_checkmate()) {
-            const winner = chess.turn() === 'w' ? 'Schwarz' : 'Weiß';
+            const winnerKey = chess.turn() === 'w' ? 'color.b' : 'color.w';
             const youWon = chess.turn() !== playerColor;
-            setMoveBadge(youWon ? '★ SCHACHMATT' : '✗ MATT', youWon ? 'good' : 'mistake');
-            updatePracticeText(`Schachmatt — ${winner} gewinnt.`);
+            setMoveBadge(youWon ? 'badge.mate' : 'badge.mated', youWon ? 'good' : 'mistake');
+            updatePracticeText('fb.mate', { winner: () => t(winnerKey) });
         } else if (chess.in_stalemate()) {
-            updatePracticeText('Patt — die Partie endet remis.');
+            updatePracticeText('fb.stalemate');
         } else if (chess.in_threefold_repetition()) {
-            updatePracticeText('Dreifache Stellungswiederholung — remis.');
+            updatePracticeText('fb.threefold');
         } else if (chess.insufficient_material()) {
-            updatePracticeText('Ungenügendes Material — remis.');
+            updatePracticeText('fb.material');
         } else {
-            updatePracticeText('Partie endet remis (50-Züge-Regel).');
+            updatePracticeText('fb.fifty');
         }
         return true;
     }
@@ -1555,16 +1621,16 @@
             });
         });
 
-        $('video-step-label').textContent = `Schritt ${vidStep} / ${currentLesson.moves.length}`;
+        $('video-step-label').textContent = t('vid.step', { n: vidStep, total: currentLesson.moves.length });
         if (vidStep === 0) {
-            $('video-move-label').textContent = 'Ausgangsstellung';
-            $('video-caption').textContent = currentLesson.idea;
+            $('video-move-label').textContent = t('vid.start');
+            $('video-caption').textContent = lx(currentLesson, 'idea');
         } else {
             const m = currentLesson.moves[vidStep - 1];
             const moveNo = Math.floor((vidStep - 1) / 2) + 1;
             const prefix = (vidStep - 1) % 2 === 0 ? `${moveNo}. ` : `${moveNo}... `;
             $('video-move-label').textContent = `${prefix}${toDeSan(m.san)}`;
-            $('video-caption').textContent = m.note;
+            $('video-caption').textContent = noteOf(currentLesson, vidStep - 1);
         }
     }
 
@@ -1580,7 +1646,7 @@
     function stopVideo() {
         vidPlaying = false;
         clearInterval(vidTimer);
-        $('btn-video-play').textContent = 'Abspielen';
+        $('btn-video-play').textContent = t('vid.play');
     }
 
     function toggleVideoPlay() {
@@ -1593,7 +1659,7 @@
             renderVideoBoard();
         }
         vidPlaying = true;
-        $('btn-video-play').textContent = 'Pause';
+        $('btn-video-play').textContent = t('vid.pause');
         vidTimer = setInterval(() => {
             if (vidStep < currentLesson.moves.length) {
                 vidStep++;
@@ -1620,13 +1686,13 @@
         if (!videos.length) {
             const p = document.createElement('p');
             p.className = 'text-xs text-zinc-400 leading-relaxed';
-            p.textContent = `Zu „${currentLesson.name}“ hat ${CHANNEL.name} (noch) kein eigenes Erklärvideo. `;
+            p.textContent = t('vid.none', { name: lx(currentLesson, 'name') });
             const a = document.createElement('a');
-            a.href = CHANNEL.searchUrl(currentLesson.name);
+            a.href = CHANNEL.searchUrl(langBase() === 'de' ? currentLesson.name : lx(currentLesson, 'name'));
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
-            a.className = 'font-semibold text-[#ec4899] hover:underline';
-            a.textContent = 'Auf dem Kanal suchen ↗';
+            a.className = 'font-semibold text-accent hover:underline';
+            a.textContent = t('vid.searchChannel');
             p.appendChild(a);
             box.appendChild(p);
             return;
@@ -1637,28 +1703,28 @@
             row.className = 'flex items-center gap-2';
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 transition flex items-center gap-2.5';
+            btn.className = 'flex-1 text-left px-3 py-2 rounded-md bg-ui-800 hover:bg-ui-700 border border-zinc-700/60 transition flex items-center gap-2.5';
             btn.onclick = () => playLessonVideo(v);
             const icon = document.createElement('span');
-            icon.className = 'shrink-0 w-8 h-8 rounded bg-[#ec4899] text-[#1f1a26] font-bold flex items-center justify-center';
+            icon.className = 'shrink-0 w-8 h-8 rounded bg-accent text-ui-900 font-bold flex items-center justify-center';
             icon.textContent = '▶';
             const text = document.createElement('span');
             text.className = 'min-w-0';
             const title = document.createElement('span');
             title.className = 'block text-xs font-semibold text-white truncate';
-            title.textContent = v.title;
+            title.textContent = v.chapter ? `${v.title} – ${t('vid.chapter', { chapter: v.chapter })}` : v.title;
             const meta = document.createElement('span');
             meta.className = 'block text-[11px] text-zinc-400';
-            meta.textContent = `${CHANNEL.name} · ${v.lang === 'de' ? 'Deutsch' : 'Englisch'}${v.start ? ` · ab ${formatTime(v.start)}` : ''}`;
+            meta.textContent = `${CHANNEL.name} · ${t(v.lang === 'de' ? 'vid.lang.de' : 'vid.lang.en')}${v.start ? ` · ${t('vid.from', { time: formatTime(v.start) })}` : ''}`;
             text.append(title, meta);
             btn.append(icon, text);
             const ext = document.createElement('a');
             ext.href = `https://www.youtube.com/watch?v=${v.id}${v.start ? `&t=${v.start}s` : ''}`;
             ext.target = '_blank';
             ext.rel = 'noopener noreferrer';
-            ext.title = 'Auf YouTube öffnen';
-            ext.setAttribute('aria-label', `${v.title} auf YouTube öffnen`);
-            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-[#2a2433] hover:bg-[#3a3245] border border-zinc-700/60 text-xs text-[#ec4899]';
+            ext.title = t('vid.openYt');
+            ext.setAttribute('aria-label', `${t('vid.openYt')}: ${v.title}`);
+            ext.className = 'shrink-0 px-2.5 py-2 rounded-md bg-ui-800 hover:bg-ui-700 border border-zinc-700/60 text-xs text-accent';
             ext.textContent = '↗';
             row.append(btn, ext);
             box.appendChild(row);
@@ -1745,13 +1811,14 @@
         undoLastMove, resetLessonBoard, flipBoard, showHint, startAiContinuation,
         startNewBotGame, coachContinue, coachTakeBack,
         showView, goToMode, continueLearning, startQuickGame,
-        toggleDrawMode, clearAnnotations,
+        toggleDrawMode, clearAnnotations, openSettings, closeSettings,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
     });
 
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             closeRepoModal();
+            closeSettings();
             $('promo-modal').classList.add('hidden');
         }
     });
@@ -1761,6 +1828,105 @@
     $('yt-input').addEventListener('keydown', e => {
         if (e.key === 'Enter') loadYouTubeEmbed();
     });
+
+    /* ---------- Sprache & Design (Einstellungen) ---------- */
+    const UI_KEY = 'chess_n9_ui_v1';
+    const THEMES = ['pink', 'green', 'blue', 'red'];
+    const THEME_COLORS = { pink: '#ec4899', green: '#22c55e', blue: '#3b82f6', red: '#ef4444' };
+    const THEME_BG = { pink: '#1f1a26', green: '#161f1a', blue: '#161b26', red: '#24181a' };
+    let uiTheme = 'pink';
+
+    function loadUiSettings() {
+        let raw = {};
+        try { raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch (e) { raw = {}; }
+        I18N.setLanguage(raw.lang || I18N.detectLanguage());
+        uiTheme = THEMES.includes(raw.theme) ? raw.theme : 'pink';
+    }
+
+    function saveUiSettings() {
+        try { localStorage.setItem(UI_KEY, JSON.stringify({ lang: I18N.getLanguage(), theme: uiTheme })); } catch (e) { /* ignorieren */ }
+    }
+
+    /** Statische Texte im HTML (data-i18n, data-i18n-html, data-i18n-title/-aria/-placeholder/-alt). */
+    function applyStaticI18n() {
+        document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+        document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+        document.querySelectorAll('[data-i18n-alt]').forEach(el => { el.alt = t(el.dataset.i18nAlt); });
+        const lang = I18N.LANGUAGES.find(l => l.code === I18N.getLanguage());
+        document.documentElement.lang = lang ? lang.html : 'de';
+        document.title = `${I18N.APP} — ${t('modal.subtitle')}`;
+        $('filter-all').textContent = t('list.all', { n: LESSONS.length });
+    }
+
+    /** Alle dynamischen Texte in der neuen Sprache neu aufbauen – ohne die laufende Partie zu verändern. */
+    function refreshLanguage() {
+        applyStaticI18n();
+        renderLessonCard();
+        renderLessonSelector();
+        renderLessonVideos();
+        renderVideoBoard();
+        updateTurnLabels();
+        renderNotation();
+        renderBoard();
+        updateAdvantageBar();
+        updateCoachHint();
+        renderStartPage();
+        setEngineStatus(engineStatusKey);
+        $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
+        $('move-badge').textContent = t(lastBadge.key);
+        $('practice-feedback').textContent = t(lastFeedback.key, lastFeedback.vars);
+        if (lastAlert && coachPending) $('coach-alert-text').textContent = t(lastAlert.key, lastAlert.vars);
+        $('practice-mode-tag').textContent = t(modeTag.key, modeTag.vars);
+        if (isAiMode) $('practice-progress').textContent = t(offBook ? 'pr.ownLine' : 'pr.free');
+        else updatePracticeProgress();
+    }
+
+    function applyTheme(theme) {
+        uiTheme = THEMES.includes(theme) ? theme : 'pink';
+        document.documentElement.dataset.theme = uiTheme;
+        document.querySelectorAll('.theme-option').forEach(b => {
+            b.setAttribute('role', 'radio');
+            b.setAttribute('aria-checked', String(b.dataset.themeValue === uiTheme));
+        });
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', THEME_BG[uiTheme]);
+        const icon = document.querySelector('link[rel="icon"]');
+        if (icon) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${THEME_COLORS[uiTheme]}"/><text x="16" y="24" font-size="22" text-anchor="middle" fill="#111" font-family="serif">♞</text></svg>`;
+            icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        }
+    }
+
+    function openSettings() {
+        $('settings-modal').classList.remove('hidden');
+        $('language-select').focus();
+    }
+
+    function closeSettings() {
+        $('settings-modal').classList.add('hidden');
+    }
+
+    function initUiSettings() {
+        const sel = $('language-select');
+        I18N.LANGUAGES.forEach(l => sel.add(new Option(l.label, l.code, false, l.code === I18N.getLanguage())));
+        sel.addEventListener('change', () => {
+            I18N.setLanguage(sel.value);
+            saveUiSettings();
+            refreshLanguage();
+        });
+        document.querySelectorAll('.theme-option').forEach(b => b.addEventListener('click', () => {
+            applyTheme(b.dataset.themeValue);
+            saveUiSettings();
+        }));
+        $('settings-modal').addEventListener('click', e => {
+            if (e.target.id === 'settings-modal') closeSettings();
+        });
+        applyTheme(uiTheme);
+        applyStaticI18n();
+    }
 
     /* ---------- Einstellungen (Bot & Coach) ---------- */
     function loadSettings() {
@@ -1790,7 +1956,7 @@
         botSel.addEventListener('change', () => {
             botElo = parseInt(botSel.value, 10);
             saveSettings();
-            if (isAiMode) showBotUi(offBook ? 'Abseits der Hauptlinie' : undefined);
+            if (isAiMode) showBotUi(offBook ? 'pr.modeOffBook' : undefined);
         });
         coachSel.addEventListener('change', () => {
             coachElo = parseInt(coachSel.value, 10);
@@ -1805,10 +1971,12 @@
         updateCoachHint();
     }
 
+    loadUiSettings();
+    initUiSettings();
     initSettingsUi();
     initAnnotationInput();
     $('total-count').textContent = LESSONS.length;
-    $('filter-all').textContent = `Alle (${LESSONS.length})`;
+
     let initialLesson = LESSONS[0].id;
     try {
         const last = localStorage.getItem(LAST_LESSON_KEY);

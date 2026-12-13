@@ -1,15 +1,16 @@
-# chess.n9 ♞
+# Joker_checkmate.com ♞
 
 **Schach-Eröffnungen und Gambits interaktiv lernen – direkt im Browser, ohne Konto, Server oder Tracking.**
 
 ▶ **Live:** <https://neunerfranzel-oss.github.io/Joker_checkmate/>
 
-chess.n9 bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehen und Erklärvideos schauen, dann geführt nachspielen, danach gegen einen von 30 Bots (100–3000 Elo) weiterspielen – mit einem Coach, der dich auf Fehler aufmerksam macht.
+Joker_checkmate.com bringt dir 12 klassische Eröffnungen und 10 Gambits bei: erst verstehen und Erklärvideos schauen, dann geführt nachspielen, danach gegen einen von 30 Bots (100–3000 Elo) weiterspielen – mit einem Coach, der dich auf Fehler aufmerksam macht.
 
 ## Funktionen
 
 | Bereich | Inhalt |
 |---|---|
+| **Einstellungen** (⚙️ oben rechts) | **Sprache:** Deutsch, Dansk, English (UK), English (US) – gilt für die ganze Oberfläche, alle Coach-/Bot-Meldungen, alle 22 Lektionen und die Zugnotation (Deutsch/Dänisch S·L·T·D, Englisch N·B·R·Q). **Design:** Pink, Grün, Blau oder Rot – Brett, Logo, Knöpfe und Hintergrund im gewählten Farbton. Beides wird im Browser gespeichert |
 | **Startseite** | Logo, Einstieg zu Eröffnungen/Gambits, „Weiterlernen“ bei der zuletzt geöffneten Lektion, Lernfortschritt, schnelle Partie gegen einen Bot (Elo und Farbe wählbar), Übersicht aller 22 Lektionen |
 | **Erklärung** | Idee, Kernplan, typische Pläne & Fallen, anklickbare Zugfolge mit Brett-Vorschau |
 | **Üben** | Hauptlinie per Klick oder Drag & Drop nachspielen, Gegnerzüge laufen automatisch, Tipp-Funktion, Zurück/Reset/Brett drehen |
@@ -47,7 +48,9 @@ Dann <http://localhost:8080> öffnen. (Ein Doppelklick auf `index.html` funktion
 ```
 index.html              Oberfläche (Markup)
 assets/
-  app.js                Anwendungslogik (Brett, Übungsmodus, KI, Video)
+  app.js                Anwendungslogik (Brett, Übungsmodus, Bots, Coach, Video, Einstellungen)
+  i18n.js               Übersetzungen der Oberfläche (de, da, en-GB; en-US wird abgeleitet)
+  lessons.i18n.js       Übersetzte Lektionstexte (Englisch, Dänisch)
   lessons.js            Lektionsdatenbank – hier neue Eröffnungen ergänzen
   engine.js             Anbindung an Stockfish (UCI über Web Worker)
   pieces.js             SVG-Schachfiguren
@@ -58,7 +61,7 @@ assets/
 vendor/chess.js         Schachregeln (chess.js 0.10.3, lokal statt CDN)
 vendor/stockfish/       Stockfish 18 lite (WebAssembly) + GPLv3-Lizenz
 src/tailwind.input.css  Tailwind-Quelle
-tests/                  prüft Zugfolgen, Video-Zuordnungen und den UCI-Parser
+tests/                  prüft Zugfolgen, Video-Zuordnungen, UCI-Parser und Vollständigkeit der Übersetzungen
 docs/CODE-REVIEW.md     Prüfbericht zur Ursprungsversion
 ```
 
@@ -67,10 +70,14 @@ docs/CODE-REVIEW.md     Prüfbericht zur Ursprungsversion
 ```bash
 npm install          # einmalig (nur für Tailwind und Tests nötig)
 npm run build:css    # nach Änderungen an Klassen in index.html / assets/*.js
-npm test             # Zugfolgen, Gambit-Markierung, Video-IDs, UCI-Parser
+npm test             # Zugfolgen, Gambit-Markierung, Video-IDs, UCI-Parser, Übersetzungen
 ```
 
 Die GitHub-Action (`.github/workflows/ci.yml`) führt die Tests bei jedem Push aus und meldet, wenn `assets/tailwind.css` nicht neu gebaut wurde.
+
+### Neue Sprache oder Texte
+
+Alle Oberflächentexte stehen in `assets/i18n.js` (ein Objekt pro Sprache), die Lektionstexte in `assets/lessons.i18n.js`. `npm test` meldet fehlende Schlüssel, abweichende Platzhalter und unvollständige Lektionsübersetzungen. Die Farbdesigns sind in `assets/app.css` als CSS-Variablen definiert (`html[data-theme=…]`).
 
 ### Neue Lektion hinzufügen
 
@@ -89,7 +96,7 @@ Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln 
 
 ## Gestaltung und Abgrenzung
 
-chess.n9 verwendet eine eigene Gestaltung (violett-graue Oberfläche, Brett weiss/pink, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
+Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grün/Blau/Rot mit passender Oberfläche, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
 
 ## Bekannte Grenzen
 - Drag & Drop funktioniert mit der Maus; auf Touch-Geräten wird per Antippen gezogen (Figur antippen, dann Zielfeld).
