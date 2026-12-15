@@ -483,3 +483,10 @@ html[data-bg="custom"] {
 [data-pieces="gold"] .piece-b svg > g:not([fill]) { fill: url(#pc-silver); }
 [data-pieces="pastel"] .piece-b svg > g:not([fill]) { fill: #6d5a8d; }
 [data-pieces="flat"] .piece-b svg > g:not([fill]) { fill: #1e293b; }
+
+/* Zwei-Klick-Hinweis für YouTube: Höhe passt sich dem Text an (auch auf kleinen Bildschirmen) */
+.yt-consent-box { aspect-ratio: auto; min-height: 210px; height: auto; }
+.yt-consent-box > div { min-height: 210px; }
+
+/* Rechtstexte */
+#legal-body a { overflow-wrap: anywhere; }

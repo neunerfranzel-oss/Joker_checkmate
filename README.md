@@ -53,15 +53,18 @@ assets/
   lessons.i18n.js       Übersetzte Lektionstexte (Englisch, Dänisch)
   lessons.js            Lektionsdatenbank – hier neue Eröffnungen ergänzen
   engine.js             Anbindung an Stockfish (UCI über Web Worker)
+  legal.js              Datenschutz, Kontakt/Impressum, Lizenzen (de, en, da)
+  site-config.js        Betreiberangaben (Name, E-Mail, Ort) – hier ausfüllen
   pieces.js             SVG-Schachfiguren
   app.css               eigene Styles
   tailwind.css          kompiliertes Tailwind-CSS (generiert, wird committet)
   favicon.svg
   logo.jpg              Logo (Startseite)
 vendor/chess.js         Schachregeln (chess.js 0.10.3, lokal statt CDN)
-vendor/stockfish/       Stockfish 18 lite (WebAssembly) + GPLv3-Lizenz
+vendor/stockfish/       Stockfish 18 lite (WebAssembly) + GPLv3-Lizenz + Quellcode (source/)
+vendor/LICENSE-cburnett-pieces.txt  Lizenz der Schachfiguren
 src/tailwind.input.css  Tailwind-Quelle
-tests/                  prüft Zugfolgen, Video-Zuordnungen, UCI-Parser und Vollständigkeit der Übersetzungen
+tests/                  prüft Zugfolgen, Video-Zuordnungen, UCI-Parser, Übersetzungen und Rechtsseiten
 docs/CODE-REVIEW.md     Prüfbericht zur Ursprungsversion
 ```
 
@@ -98,6 +101,16 @@ Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln 
 
 Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grün/Blau/Rot mit passender Oberfläche, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
 
+## Rechtliches und Datenschutz
+
+Die Website enthält im Fussbereich **Datenschutz**, **Kontakt & Impressum** und **Lizenzen & Quellen** (Deutsch massgebend, dazu Englisch und Dänisch; direkt erreichbar über `#datenschutz`, `#impressum`, `#lizenzen`).
+
+- Beim Seitenaufruf werden keine Verbindungen zu Dritten aufgebaut: keine Cookies, kein Tracking, keine externen Schriften oder CDNs. Nur GitHub Pages als Hoster erhält technisch bedingt die IP-Adresse.
+- YouTube-Videos laden erst nach ausdrücklicher Zustimmung (Zwei-Klick-Lösung, youtube-nocookie.com). Die Zustimmung lässt sich in der Datenschutzerklärung widerrufen; dort können auch alle lokal gespeicherten Daten gelöscht werden.
+- **Betreiberangaben** (Name, E-Mail, Ort) stehen zentral in `assets/site-config.js`. Solange sie leer sind, verweist die Seite auf das GitHub-Konto und GitHub Issues. Das Schweizer DSG (Art. 19) und die DSGVO verlangen die Identität und Kontaktdaten des Verantwortlichen – die Felder sollten deshalb vor einer breiteren Veröffentlichung ausgefüllt werden.
+
+Die Texte sind eine sorgfältige Vorlage, aber keine Rechtsberatung.
+
 ## Bekannte Grenzen
 - Drag & Drop funktioniert mit der Maus; auf Touch-Geräten wird per Antippen gezogen (Figur antippen, dann Zielfeld).
 - Die Hauptlinien sind kurze Lernvarianten, keine vollständige Theorie.
@@ -106,9 +119,9 @@ Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grü
 
 - Quellcode: [MIT](LICENSE)
 - [chess.js](https://github.com/jhlywa/chess.js) 0.10.3 © Jeff Hlywa – BSD-2-Clause (`vendor/chess.js.LICENSE`)
-- [Stockfish](https://github.com/official-stockfish/Stockfish) 18 / [Stockfish.js](https://github.com/nmrugg/stockfish.js) – **GPLv3** (`vendor/stockfish/LICENSE-GPL-3.0.txt`). Unverändert übernommen; Quellcode unter den verlinkten Repositories. Die Engine läuft als eigenständiges Programm im Web Worker und kommuniziert nur über UCI-Textbefehle.
+- [Stockfish](https://github.com/official-stockfish/Stockfish) 18 / [Stockfish.js](https://github.com/nmrugg/stockfish.js) 18.0.8 – **GPLv3** (`vendor/stockfish/LICENSE-GPL-3.0.txt`). Unverändert übernommen; der vollständige Quellcode dieser Version liegt in `vendor/stockfish/source/` bei. Die Engine läuft als eigenständiges Programm im Web Worker und kommuniziert nur über UCI-Textbefehle.
 - Erklärvideos: © ChessPage1, eingebettet über YouTube (nicht Teil dieses Repos)
-- Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – GPLv2+ / BSD / GFDL. Die Figuren-Designs Neon, Gold & Silber, Pastell und Flach sind per CSS umgefärbte Varianten dieses Satzes; die Buchstaben-Figuren sind eine Eigenentwicklung
+- Schachfiguren „Cburnett“ von Colin M. L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) – verwendet unter der BSD-Lizenz (`vendor/LICENSE-cburnett-pieces.txt`; alternativ GPL/GFDL). Die Figuren-Designs Neon, Gold & Silber, Pastell und Flach sind per CSS umgefärbte Varianten dieses Satzes; die Buchstaben-Figuren sind eine Eigenentwicklung
 
 Ursprünglich mit Google Gemini (Canvas) erstellt, anschliessend überarbeitet und getestet.
 

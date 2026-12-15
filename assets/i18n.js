@@ -251,7 +251,24 @@
         'foot.rules': 'Schachregeln: chess.js (BSD-2)',
         'foot.engine': 'Engine: Stockfish 18 (GPLv3)',
         'foot.videos': 'Videos: ChessPage1',
-        'foot.pieces': 'Figuren: Cburnett (Wikimedia Commons)'
+        'foot.pieces': 'Figuren: Cburnett (Wikimedia Commons)',
+        'foot.privacy': 'Datenschutz',
+        'foot.imprint': 'Kontakt & Impressum',
+        'foot.licenses': 'Lizenzen & Quellen',
+        'legal.title': 'Rechtliches',
+        'legal.close': 'Schließen',
+        'legal.localData': 'Deine Daten auf diesem Gerät',
+        'legal.clearData': 'Lokale Daten löschen',
+        'legal.clearConfirm': 'Alle lokal gespeicherten Einstellungen und Lernfortschritte löschen? Die Seite wird danach neu geladen.',
+        'legal.revokeYt': 'YouTube-Zustimmung widerrufen',
+        'legal.revokeDone': 'Zustimmung widerrufen – Videos werden erst nach erneuter Zustimmung geladen.',
+        'legal.ytAllowed': 'YouTube: dauerhaft erlaubt',
+        'legal.ytAsk': 'YouTube: wird vor jedem Laden nachgefragt',
+        'yt.consentTitle': 'Video von YouTube laden?',
+        'yt.consentText': 'Beim Abspielen wird der YouTube-Player (youtube-nocookie.com) geladen. Dabei werden Daten wie deine IP-Adresse an Google übertragen, möglicherweise auch in die USA. Details in der Datenschutzerklärung.',
+        'yt.consentLoad': 'Video laden',
+        'yt.consentRemember': 'YouTube-Videos künftig ohne Nachfrage laden',
+        'yt.consentPrivacy': 'Datenschutz'
     };
 
     const en = {
@@ -496,7 +513,24 @@
         'foot.rules': 'Chess rules: chess.js (BSD-2)',
         'foot.engine': 'Engine: Stockfish 18 (GPLv3)',
         'foot.videos': 'Videos: ChessPage1',
-        'foot.pieces': 'Pieces: Cburnett (Wikimedia Commons)'
+        'foot.pieces': 'Pieces: Cburnett (Wikimedia Commons)',
+        'foot.privacy': 'Privacy',
+        'foot.imprint': 'Contact & legal notice',
+        'foot.licenses': 'Licences & sources',
+        'legal.title': 'Legal',
+        'legal.close': 'Close',
+        'legal.localData': 'Your data on this device',
+        'legal.clearData': 'Delete local data',
+        'legal.clearConfirm': 'Delete all locally stored settings and learning progress? The page will reload afterwards.',
+        'legal.revokeYt': 'Withdraw YouTube consent',
+        'legal.revokeDone': 'Consent withdrawn – videos will only load after you agree again.',
+        'legal.ytAllowed': 'YouTube: always allowed',
+        'legal.ytAsk': 'YouTube: asked before each load',
+        'yt.consentTitle': 'Load video from YouTube?',
+        'yt.consentText': 'Playing it loads the YouTube player (youtube-nocookie.com). Data such as your IP address is sent to Google, possibly also to the USA. See the privacy notice for details.',
+        'yt.consentLoad': 'Load video',
+        'yt.consentRemember': 'Load YouTube videos without asking in future',
+        'yt.consentPrivacy': 'Privacy'
     };
 
     const da = {
@@ -741,13 +775,30 @@
         'foot.rules': 'Skakregler: chess.js (BSD-2)',
         'foot.engine': 'Motor: Stockfish 18 (GPLv3)',
         'foot.videos': 'Videoer: ChessPage1',
-        'foot.pieces': 'Brikker: Cburnett (Wikimedia Commons)'
+        'foot.pieces': 'Brikker: Cburnett (Wikimedia Commons)',
+        'foot.privacy': 'Privatliv',
+        'foot.imprint': 'Kontakt & kolofon',
+        'foot.licenses': 'Licenser & kilder',
+        'legal.title': 'Juridisk',
+        'legal.close': 'Luk',
+        'legal.localData': 'Dine data på denne enhed',
+        'legal.clearData': 'Slet lokale data',
+        'legal.clearConfirm': 'Slet alle lokalt gemte indstillinger og læringsfremskridt? Siden genindlæses bagefter.',
+        'legal.revokeYt': 'Træk YouTube-samtykke tilbage',
+        'legal.revokeDone': 'Samtykke trukket tilbage – videoer indlæses først efter nyt samtykke.',
+        'legal.ytAllowed': 'YouTube: altid tilladt',
+        'legal.ytAsk': 'YouTube: spørges før hver indlæsning',
+        'yt.consentTitle': 'Indlæs video fra YouTube?',
+        'yt.consentText': 'Ved afspilning indlæses YouTube-afspilleren (youtube-nocookie.com). Data som din IP-adresse sendes til Google, muligvis også til USA. Se privatlivserklæringen for detaljer.',
+        'yt.consentLoad': 'Indlæs video',
+        'yt.consentRemember': 'Indlæs YouTube-videoer uden at spørge fremover',
+        'yt.consentPrivacy': 'Privatliv'
     };
 
     /** Britische → amerikanische Schreibweise (nur ganze Wortteile, Gross-/Kleinschreibung bleibt). */
     const US_SPELLING = [
         ['Defence', 'Defense'], ['defence', 'defense'], ['centre', 'center'], ['Centre', 'Center'],
-        ['colour', 'color'], ['Colour', 'Color'], ['favourite', 'favorite'], ['licence', 'license'],
+        ['colour', 'color'], ['Colour', 'Color'], ['favourite', 'favorite'], ['licence', 'license'], ['Licence', 'License'],
         ['Practise', 'Practice'], ['practise', 'practice'], ['analyse', 'analyze'], ['recognise', 'recognize'],
         ['behaviour', 'behavior'], ['Countergambit', 'Countergambit']
     ];

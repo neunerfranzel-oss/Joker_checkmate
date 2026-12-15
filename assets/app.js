@@ -401,6 +401,9 @@
     }
 
     window.addEventListener('popstate', () => {
+        const legal = legalFromHash();
+        if (legal) { openLegal(legal, false); return; }
+        closeLegal();
         showView(location.hash === '#training' ? 'trainer' : 'start', false);
     });
 
@@ -1736,7 +1739,12 @@
     function playLessonVideo(v) {
         if (!/^[A-Za-z0-9_-]{11}$/.test(v.id)) return;
         const player = $('lesson-video-player');
+        withYouTubeConsent(player, () => embedLessonVideo(player, v));
+    }
+
+    function embedLessonVideo(player, v) {
         player.innerHTML = '';
+        player.classList.remove('yt-consent-box');
         const iframe = document.createElement('iframe');
         iframe.className = 'w-full h-full';
         iframe.src = `https://www.youtube-nocookie.com/embed/${v.id}?rel=0${v.start ? `&start=${v.start}` : ''}`;
@@ -1746,6 +1754,119 @@
         iframe.allowFullscreen = true;
         player.appendChild(iframe);
         player.classList.remove('hidden');
+    }
+
+    /* ---------- Zwei-Klick-Lösung: YouTube erst nach Zustimmung laden ---------- */
+    let uiYtConsent = false;
+
+    /** Zeigt vor dem ersten Laden einen Hinweis; erst nach Klick wird eine Verbindung zu YouTube aufgebaut. */
+    function withYouTubeConsent(container, load) {
+        if (uiYtConsent) { load(); return; }
+        container.innerHTML = '';
+        container.classList.add('yt-consent-box');
+        container.classList.remove('hidden');
+        const card = document.createElement('div');
+        card.className = 'h-full w-full flex flex-col items-center justify-center gap-2.5 p-4 text-center bg-ui-800';
+        const title = document.createElement('div');
+        title.className = 'text-sm font-bold text-white';
+        title.textContent = t('yt.consentTitle');
+        const text = document.createElement('p');
+        text.className = 'text-xs text-zinc-300 leading-relaxed max-w-md';
+        text.textContent = t('yt.consentText') + ' ';
+        const privacy = document.createElement('a');
+        privacy.href = '#datenschutz';
+        privacy.className = 'text-accent hover:underline';
+        privacy.textContent = t('yt.consentPrivacy');
+        privacy.onclick = e => { e.preventDefault(); openLegal('privacy'); };
+        text.appendChild(privacy);
+        const label = document.createElement('label');
+        label.className = 'flex items-center gap-2 text-xs text-zinc-300 cursor-pointer';
+        const remember = document.createElement('input');
+        remember.type = 'checkbox';
+        remember.className = 'accent-accent';
+        label.append(remember, document.createTextNode(t('yt.consentRemember')));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-4 py-2 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-xs font-bold transition';
+        btn.textContent = '▶ ' + t('yt.consentLoad');
+        btn.onclick = () => {
+            if (remember.checked) { uiYtConsent = true; saveUiSettings(); }
+            load();
+        };
+        card.append(title, text, label, btn);
+        container.appendChild(card);
+    }
+
+    function revokeYouTubeConsent() {
+        uiYtConsent = false;
+        saveUiSettings();
+        ['lesson-video-player', 'yt-container'].forEach(id => {
+            const el = $(id);
+            el.innerHTML = '';
+            el.classList.add('hidden');
+            el.classList.remove('yt-consent-box');
+        });
+        renderLegalDataState(t('legal.revokeDone'));
+    }
+
+    function clearLocalData() {
+        if (!window.confirm(t('legal.clearConfirm'))) return;
+        try {
+            Object.keys(localStorage).filter(k => k.startsWith('chess_n9_')).forEach(k => localStorage.removeItem(k));
+        } catch (e) { /* ignorieren */ }
+        location.hash = '';
+        location.reload();
+    }
+
+    /* ---------- Rechtliches: Datenschutz, Kontakt/Impressum, Lizenzen ---------- */
+    const LEGAL_HASH = { privacy: '#datenschutz', imprint: '#impressum', licenses: '#lizenzen' };
+    let legalSection = null;
+
+    function renderLegalDataState(note) {
+        $('legal-yt-state').textContent = note || t(uiYtConsent ? 'legal.ytAllowed' : 'legal.ytAsk');
+    }
+
+    function renderLegal() {
+        if (!legalSection) return;
+        const lang = I18N.getLanguage();
+        const tabs = $('legal-tabs');
+        tabs.innerHTML = '';
+        LEGAL.SECTIONS.forEach(sec => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('role', 'tab');
+            b.setAttribute('aria-selected', String(sec === legalSection));
+            b.className = sec === legalSection
+                ? 'px-3 py-1.5 rounded-md bg-accent text-ui-900 text-xs font-bold'
+                : 'px-3 py-1.5 rounded-md bg-ui-800 hover:bg-ui-700 text-zinc-300 text-xs font-semibold';
+            b.textContent = LEGAL.tabLabel(lang, sec);
+            b.onclick = () => openLegal(sec);
+            tabs.appendChild(b);
+        });
+        $('legal-body').innerHTML = LEGAL.render(lang, legalSection, SITE_CONFIG);
+        $('legal-body').scrollTop = 0;
+        $('legal-data').classList.toggle('hidden', legalSection !== 'privacy');
+        renderLegalDataState();
+    }
+
+    function openLegal(section, updateHash = true) {
+        legalSection = LEGAL.SECTIONS.includes(section) ? section : 'privacy';
+        renderLegal();
+        $('legal-modal').classList.remove('hidden');
+        if (updateHash && location.hash !== LEGAL_HASH[legalSection]) history.replaceState(null, '', LEGAL_HASH[legalSection]);
+    }
+
+    function closeLegal() {
+        if (!legalSection) return;
+        legalSection = null;
+        $('legal-modal').classList.add('hidden');
+        if (Object.values(LEGAL_HASH).includes(location.hash)) {
+            history.replaceState(null, '', currentView === 'trainer' ? '#training' : '#start');
+        }
+    }
+
+    function legalFromHash() {
+        return Object.keys(LEGAL_HASH).find(k => LEGAL_HASH[k] === location.hash) || null;
     }
 
     /** Liefert die 11-stellige Video-ID oder null. Nur gültige ID-Zeichen werden akzeptiert. */
@@ -1779,7 +1900,12 @@
         }
         $('yt-input').classList.remove('border-rose-500');
         $('yt-input').removeAttribute('aria-invalid');
+        withYouTubeConsent(box, () => embedCustomVideo(box, id));
+    }
+
+    function embedCustomVideo(box, id) {
         box.innerHTML = '';
+        box.classList.remove('yt-consent-box');
         const iframe = document.createElement('iframe');
         iframe.className = 'w-full h-full';
         // youtube-nocookie.com: setzt erst beim Abspielen Cookies (datenschutzfreundlicher).
@@ -1813,15 +1939,20 @@
         startNewBotGame, coachContinue, coachTakeBack,
         showView, goToMode, continueLearning, startQuickGame,
         toggleDrawMode, clearAnnotations, openSettings, closeSettings,
-        toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo
+        toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
+        openLegal, closeLegal, revokeYouTubeConsent, clearLocalData
     });
 
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             closeRepoModal();
             closeSettings();
+            closeLegal();
             $('promo-modal').classList.add('hidden');
         }
+    });
+    $('legal-modal').addEventListener('click', e => {
+        if (e.target.id === 'legal-modal') closeLegal();
     });
     $('repo-modal').addEventListener('click', e => {
         if (e.target.id === 'repo-modal') closeRepoModal();
@@ -1864,12 +1995,14 @@
         uiBgColor = /^#[0-9a-f]{6}$/i.test(raw.bgColor || '') ? raw.bgColor : '#2a2433';
         uiBoard = BOARD_STYLES.includes(raw.board) ? raw.board : 'theme';
         uiPieces = PIECE_STYLES.includes(raw.pieces) ? raw.pieces : 'classic';
+        uiYtConsent = raw.ytConsent === true;
     }
 
     function saveUiSettings() {
         try {
             localStorage.setItem(UI_KEY, JSON.stringify({
-                lang: I18N.getLanguage(), theme: uiTheme, bg: uiBg, bgColor: uiBgColor, board: uiBoard, pieces: uiPieces
+                lang: I18N.getLanguage(), theme: uiTheme, bg: uiBg, bgColor: uiBgColor, board: uiBoard, pieces: uiPieces,
+                ytConsent: uiYtConsent
             }));
         } catch (e) { /* ignorieren */ }
     }
@@ -1902,6 +2035,7 @@
         updateAdvantageBar();
         updateCoachHint();
         renderStartPage();
+        renderLegal();
         setEngineStatus(engineStatusKey);
         $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
         $('move-badge').textContent = t(lastBadge.key);
@@ -2110,5 +2244,7 @@
         if (LESSONS.some(l => l.id === last)) initialLesson = last;
     } catch (e) { /* ignorieren */ }
     loadLesson(initialLesson, false);
+    const initialLegal = legalFromHash();
     showView(location.hash === '#training' ? 'trainer' : 'start', false);
+    if (initialLegal) openLegal(initialLegal, false);
 })();

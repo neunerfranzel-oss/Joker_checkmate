@@ -74,3 +74,11 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - **Figuren:** 6 Designs. Neon, Gold & Silber, Pastell und Flach färben den Cburnett-Satz per CSS um (keine fremden Grafiken), Buchstaben-Figuren sind eigene SVGs mit sprachabhängigen Kürzeln.
 - **Einstellungen:** Kacheln mit Live-Vorschau; alles wird gespeichert und beim Laden ohne Aufblitzen angewendet.
 - **Zwischenspeicher:** Alle JS/CSS-Dateien tragen einen Versionsparameter (`?v=…`), damit nach Updates keine alte Programmdatei mit einer neuen Seite kombiniert wird (Ursache des nicht reagierenden Einstellungs-Knopfs).
+
+## 9. Veröffentlichung: Datenschutz, Impressum, Lizenzen (Dezember 2026)
+
+- **Datenschutzerklärung** (DSG Art. 19 / DSGVO Art. 13) in Deutsch, Englisch, Dänisch: Verantwortlicher, Hosting GitHub Pages (IP-Logs bei GitHub, USA, Data Privacy Framework), localStorage-Inhalte, lokale Engine, YouTube, externe Links, Betroffenenrechte, EDÖB.
+- **Zwei-Klick-Lösung für YouTube:** Kein Player und keine Verbindung zu Google, bevor man „Video laden“ klickt; optional „künftig ohne Nachfrage“. Widerruf und „Lokale Daten löschen“ direkt in der Datenschutzerklärung. Getestet: Beim Seitenaufruf und im Video-Tab bis zum Klick keine Anfrage an fremde Hosts.
+- **Kontakt & Impressum:** privates, nicht-kommerzielles Projekt (keine Impressumspflicht nach UWG Art. 3 Abs. 1 lit. s, da kein Geschäftsverkehr), Haftungsausschluss, Hinweis auf fehlende Verbindung zu Chess.com, Lichess, YouTube, ChessPage1.
+- **Lizenzen:** GPLv3-Quellcode von Stockfish.js 18.0.8 liegt als ZIP bei (`vendor/stockfish/source/`), Cburnett-Figuren mit BSD-Lizenztext (`vendor/LICENSE-cburnett-pieces.txt`), Übersicht aller Komponenten auf der Website.
+- **Offen:** Betreiberangaben in `assets/site-config.js` (Name, E-Mail, Ort). Bis dahin Verweis auf GitHub-Konto und Issues.
