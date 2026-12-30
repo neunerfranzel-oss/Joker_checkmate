@@ -355,7 +355,26 @@
         'th.trappedPiece': "Gefangene Figur",
         'th.triangleMate': "Dreiecksmatt",
         'th.xRayAttack': "Röntgenangriff",
-        'th.zugzwang': "Zugzwang"
+        'th.zugzwang': "Zugzwang",
+        'joker.play': "Play Joker",
+        'joker.title': "chess_joker",
+        'joker.badge': "volle Stärke",
+        'joker.intro': "Dein stärkster Gegner: chess_joker spielt mit Stockfish ohne jede Begrenzung – so stark, wie es im Browser geht. Kannst du ihm ein Remis abringen?",
+        'fb.jokerHello': "🃏 chess_joker: «Ich bin bereit. Du hast Weiss – mach den ersten Zug, wenn du dich traust!»",
+        'fb.jokerPlayed': "🃏 chess_joker spielte {move}: «{quip}» Du bist am Zug.",
+        'joker.check1': "Schach! Hast du das kommen sehen?",
+        'joker.check2': "Klopf, klopf – der Joker ist da!",
+        'joker.check3': "Schach! Dein König sollte sich warm anziehen.",
+        'joker.capture1': "Danke für die Figur!",
+        'joker.capture2': "Ham! Die nehme ich gerne.",
+        'joker.capture3': "Das war ein Geschenk, oder?",
+        'joker.castle': "Mein König macht es sich gemütlich.",
+        'joker.quiet1': "Alles nach Plan.",
+        'joker.quiet2': "Ich habe schon 20 Züge vorausgerechnet.",
+        'joker.quiet3': "Hmm … interessant. Aber nicht genug.",
+        'joker.quiet4': "Ein Joker zeigt nie alle Karten.",
+        'joker.won': "🃏 chess_joker: «Schachmatt! Der Joker gewinnt – Revanche?»",
+        'joker.lost': "🃏 chess_joker: «Unglaublich … du hast den Joker geschlagen! Respekt!»"
     };
 
     const en = {
@@ -704,7 +723,26 @@
         'th.trappedPiece': "Trapped piece",
         'th.triangleMate': "Triangle mate",
         'th.xRayAttack': "X-ray attack",
-        'th.zugzwang': "Zugzwang"
+        'th.zugzwang': "Zugzwang",
+        'joker.play': "Play Joker",
+        'joker.title': "chess_joker",
+        'joker.badge': "full strength",
+        'joker.intro': "Your toughest opponent: chess_joker plays with Stockfish without any limit – as strong as a browser allows. Can you hold it to a draw?",
+        'fb.jokerHello': "🃏 chess_joker: “I’m ready. You have White – make the first move if you dare!”",
+        'fb.jokerPlayed': "🃏 chess_joker played {move}: “{quip}” Your move.",
+        'joker.check1': "Check! Did you see that coming?",
+        'joker.check2': "Knock, knock – the Joker is here!",
+        'joker.check3': "Check! Your king should wrap up warm.",
+        'joker.capture1': "Thanks for the piece!",
+        'joker.capture2': "Yum! I’ll gladly take that.",
+        'joker.capture3': "That was a present, wasn’t it?",
+        'joker.castle': "My king is getting cosy.",
+        'joker.quiet1': "All according to plan.",
+        'joker.quiet2': "I’ve already calculated 20 moves ahead.",
+        'joker.quiet3': "Hmm … interesting. But not enough.",
+        'joker.quiet4': "A joker never shows all his cards.",
+        'joker.won': "🃏 chess_joker: “Checkmate! The Joker wins – rematch?”",
+        'joker.lost': "🃏 chess_joker: “Unbelievable … you beat the Joker! Respect!”"
     };
 
     const da = {
@@ -1053,7 +1091,26 @@
         'th.trappedPiece': "Fanget brik",
         'th.triangleMate': "Trekantsmat",
         'th.xRayAttack': "Røntgenangreb",
-        'th.zugzwang': "Træktvang"
+        'th.zugzwang': "Træktvang",
+        'joker.play': "Play Joker",
+        'joker.title': "chess_joker",
+        'joker.badge': "fuld styrke",
+        'joker.intro': "Din stærkeste modstander: chess_joker spiller med Stockfish uden nogen begrænsning – så stærkt, som en browser tillader. Kan du presse en remis ud af ham?",
+        'fb.jokerHello': "🃏 chess_joker: »Jeg er klar. Du har hvid – lav det første træk, hvis du tør!«",
+        'fb.jokerPlayed': "🃏 chess_joker spillede {move}: »{quip}« Det er dit træk.",
+        'joker.check1': "Skak! Så du den komme?",
+        'joker.check2': "Bank, bank – jokeren er her!",
+        'joker.check3': "Skak! Din konge bør tage varmt tøj på.",
+        'joker.capture1': "Tak for brikken!",
+        'joker.capture2': "Nam! Den tager jeg gerne.",
+        'joker.capture3': "Det var en gave, ikke?",
+        'joker.castle': "Min konge gør det sig behageligt.",
+        'joker.quiet1': "Alt går efter planen.",
+        'joker.quiet2': "Jeg har allerede regnet 20 træk frem.",
+        'joker.quiet3': "Hmm … interessant. Men ikke nok.",
+        'joker.quiet4': "En joker viser aldrig alle sine kort.",
+        'joker.won': "🃏 chess_joker: »Skakmat! Jokeren vinder – revanche?«",
+        'joker.lost': "🃏 chess_joker: »Utroligt … du slog jokeren! Respekt!«"
     };
 
     /** Britische → amerikanische Schreibweise (nur ganze Wortteile, Gross-/Kleinschreibung bleibt). */

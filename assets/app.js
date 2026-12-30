@@ -352,7 +352,7 @@
 
     function startQuickGame() {
         const elo = parseInt($('start-bot-elo').value, 10);
-        if (BOT_ELOS.includes(elo)) {
+        if (BOT_CHOICES.includes(elo)) {
             botElo = elo;
             $('bot-elo').value = String(elo);
             saveSettings();
@@ -406,7 +406,7 @@
 
         const sel = $('start-bot-elo');
         if (!sel.options.length && typeof BOT_ELOS !== 'undefined') {
-            BOT_ELOS.forEach(elo => sel.add(new Option(botName(elo), elo)));
+            BOT_CHOICES.forEach(elo => sel.add(new Option(botName(elo), elo)));
         }
         if (sel.options.length) sel.value = String(botElo);
     }
@@ -901,11 +901,15 @@
      * 6. ÜBEN (HAUPTLINIE), BOTS & COACH
      * ===================================================================== */
     const BOT_ELOS = Array.from({ length: 30 }, (_, i) => (i + 1) * 100);   // 100 … 3000
+    const JOKER_ELO = 9999;                             // chess_joker: Stockfish ohne Begrenzung
+    const BOT_CHOICES = [...BOT_ELOS, JOKER_ELO];
+    const isJoker = () => botElo === JOKER_ELO;
     const botEngine = new ChessEngine.UciEngine();     // spielt mit begrenzter Stärke
     const coachEngine = new ChessEngine.UciEngine();   // analysiert mit voller Stärke
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     function botName(elo) {
+        if (elo === JOKER_ELO) return 'chess_joker 🃏';
         return `Bot ${elo / 100} (${elo} Elo)`;
     }
 
@@ -928,6 +932,15 @@
      * damit z. B. Bot 1 (100 Elo) wirklich wie ein Anfänger spielt.
      */
     function botProfile(elo) {
+        if (elo === JOKER_ELO) {
+            // Volle Stärke: keine Elo-Begrenzung, höchste Spielstufe, mehr Bedenkzeit.
+            return {
+                randomRate: 0,
+                options: [['UCI_LimitStrength', 'false'], ['Skill Level', 20]],
+                go: 'movetime 2500',
+                fallbackDepth: 4
+            };
+        }
         if (elo >= 1400) {
             return {
                 randomRate: 0,
@@ -989,7 +1002,33 @@
         playTone(res.captured ? 'capture' : 'move');
         refreshBoardUi();
         const san = res.san;
-        if (!checkEnd()) updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
+        if (checkEnd()) return;
+        if (isJoker()) {
+            const quip = jokerQuip(res);
+            updatePracticeText('fb.jokerPlayed', { move: () => toDeSan(san), quip: () => t(quip) });
+        } else {
+            updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
+        }
+    }
+
+    /** Spruch von chess_joker passend zum eigenen Zug. */
+    function jokerQuip(res) {
+        const pick = (prefix, n) => `${prefix}${1 + Math.floor(Math.random() * n)}`;
+        if (res.san.includes('+')) return pick('joker.check', 3);
+        if (res.captured) return pick('joker.capture', 3);
+        if (res.flags.includes('k') || res.flags.includes('q')) return 'joker.castle';
+        return pick('joker.quiet', 4);
+    }
+
+    /** Startseite: «Play Joker» – neue Partie gegen chess_joker mit Weiss. */
+    function playJoker() {
+        botElo = JOKER_ELO;
+        $('bot-elo').value = String(JOKER_ELO);
+        saveSettings();
+        orientation = 'w';
+        continueLearning();
+        startNewBotGame();
+        updatePracticeText('fb.jokerHello');
     }
 
     /* ---------- Coach ---------- */
@@ -1117,6 +1156,7 @@
     /* ---------- Modi ---------- */
 
     function showLessonUi() {
+        $('joker-badge').classList.add('hidden');
         modeTag = { key: 'pr.modeLearn' };
         $('practice-mode-tag').textContent = t('pr.modeLearn');
     }
@@ -1125,6 +1165,7 @@
     /** Modus-Anzeige im Bot-Spiel; key optional (z. B. 'pr.modeOffBook'). */
     function showBotUi(key) {
         modeTag = key ? { key } : { key: 'pr.modeBot', vars: { bot: () => botName(botElo) } };
+        $('joker-badge').classList.toggle('hidden', !isJoker());
         $('practice-mode-tag').textContent = t(modeTag.key, modeTag.vars);
         $('practice-progress').textContent = t(offBook ? 'pr.ownLine' : 'pr.free');
     }
@@ -1987,7 +2028,8 @@
             const winnerKey = chess.turn() === 'w' ? 'color.b' : 'color.w';
             const youWon = chess.turn() !== playerColor;
             setMoveBadge(youWon ? 'badge.mate' : 'badge.mated', youWon ? 'good' : 'mistake');
-            updatePracticeText('fb.mate', { winner: () => t(winnerKey) });
+            if (isAiMode && isJoker()) updatePracticeText(youWon ? 'joker.lost' : 'joker.won');
+            else updatePracticeText('fb.mate', { winner: () => t(winnerKey) });
         } else if (chess.in_stalemate()) {
             updatePracticeText('fb.stalemate');
         } else if (chess.in_threefold_repetition()) {
@@ -2351,7 +2393,7 @@
         showView, goToMode, continueLearning, startQuickGame,
         toggleDrawMode, clearAnnotations, openSettings, closeSettings,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
-        puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
+        playJoker, puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
         openLegal, closeLegal, revokeYouTubeConsent, clearLocalData
     });
 
@@ -2606,7 +2648,7 @@
     function loadSettings() {
         try {
             const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-            if (BOT_ELOS.includes(raw.botElo)) botElo = raw.botElo;
+            if (BOT_CHOICES.includes(raw.botElo)) botElo = raw.botElo;
             if (BOT_ELOS.includes(raw.coachElo)) coachElo = raw.coachElo;
             if (typeof raw.coachOn === 'boolean') coachOn = raw.coachOn;
         } catch (e) { /* Standardwerte */ }
@@ -2626,6 +2668,7 @@
             botSel.add(new Option(botName(elo), elo, false, elo === botElo));
             coachSel.add(new Option(`${elo} Elo`, elo, false, elo === coachElo));
         });
+        botSel.add(new Option(botName(JOKER_ELO), JOKER_ELO, false, isJoker()));
         $('coach-on').checked = coachOn;
         botSel.addEventListener('change', () => {
             botElo = parseInt(botSel.value, 10);

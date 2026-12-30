@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230a">
-    <link rel="stylesheet" href="assets/app.css?v=20261230a">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261230b">
+    <link rel="stylesheet" href="assets/app.css?v=20261230b">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -225,6 +225,18 @@
             <div class="order-1 md:order-2 flex justify-center">
                 <img src="assets/logo.jpg" data-i18n-alt="start.logoAlt" alt="Joker_checkmate.com Logo" width="480" height="488" class="logo-glow logo-themed w-56 sm:w-72 md:w-80 rounded-[18%]">
             </div>
+        </div>
+
+        <!-- chess_joker -->
+        <div class="flex flex-col sm:flex-row items-center gap-5 bg-ui-900 rounded-lg border border-accent/50 p-5 shadow-lg shadow-accent/10">
+            <img src="assets/chess-joker.svg" alt="chess_joker" class="w-32 sm:w-36 h-auto logo-themed drop-shadow-xl">
+            <div class="flex-1 space-y-2 text-center sm:text-left">
+                <h2 class="text-2xl font-extrabold text-white">chess_<span class="text-accent">joker</span></h2>
+                <p class="text-sm text-zinc-300 leading-relaxed max-w-xl" data-i18n="joker.intro">Dein stärkster Gegner.</p>
+            </div>
+            <button type="button" id="play-joker" onclick="playJoker()" class="px-7 py-3.5 rounded-lg bg-accent hover:bg-accent-dark text-ui-900 text-lg font-extrabold tracking-wide transition shadow-lg shadow-accent/30" data-i18n="joker.play">
+                Play Joker
+            </button>
         </div>
 
         <!-- Fortschritt & Schnellstart -->
@@ -514,7 +526,12 @@
                 <div id="cpanel-practice" class="hidden p-5 space-y-4">
                     <div class="flex items-center justify-between text-xs text-zinc-400">
                         <span id="practice-progress">Zug 0 von 7</span>
-                        <span id="practice-mode-tag" class="text-accent font-semibold">Lernmodus</span>
+                        <span class="flex items-center gap-2">
+                            <span id="joker-badge" class="hidden flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/15 border border-accent/50 text-[11px] text-white">
+                                <img src="assets/chess-joker.svg" alt="" class="w-5 h-auto logo-themed"> <span data-i18n="joker.badge">volle Stärke</span>
+                            </span>
+                            <span id="practice-mode-tag" class="text-accent font-semibold">Lernmodus</span>
+                        </span>
                     </div>
 
                     <!-- Coach Feedback + Move Badge -->
@@ -681,15 +698,15 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230a"></script>
-<script src="assets/pieces.js?v=20261230a"></script>
-<script src="assets/i18n.js?v=20261230a"></script>
-<script src="assets/lessons.js?v=20261230a"></script>
-<script src="assets/lessons.i18n.js?v=20261230a"></script>
-<script src="assets/site-config.js?v=20261230a"></script>
-<script src="assets/legal.js?v=20261230a"></script>
-<script src="assets/puzzles.data.js?v=20261230a"></script>
-<script src="assets/engine.js?v=20261230a"></script>
-<script src="assets/app.js?v=20261230a"></script>
+<script src="vendor/chess.js?v=20261230b"></script>
+<script src="assets/pieces.js?v=20261230b"></script>
+<script src="assets/i18n.js?v=20261230b"></script>
+<script src="assets/lessons.js?v=20261230b"></script>
+<script src="assets/lessons.i18n.js?v=20261230b"></script>
+<script src="assets/site-config.js?v=20261230b"></script>
+<script src="assets/legal.js?v=20261230b"></script>
+<script src="assets/puzzles.data.js?v=20261230b"></script>
+<script src="assets/engine.js?v=20261230b"></script>
+<script src="assets/app.js?v=20261230b"></script>
 </body>
 </html>
