@@ -102,6 +102,11 @@ Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln 
 
 Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grün/Blau/Rot mit passender Oberfläche, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
 
+## Partien auf Zeit & Weltranglisten
+
+- **Auf Zeit spielen:** Bullet (1 min), Blitz (3 min) und Rapid (10 min) – auf der Startseite (mit dem dort gewählten Gegner und der Farbe) oder im Üben-Tab. Schachuhren neben dem Brett, unter 10 Sekunden mit Zehnteln; wer die Zeit überschreitet, verliert (Remis, wenn der Gegner nur noch den König hat). Coach und Zurücknehmen sind bei Partien auf Zeit aus; die Bots teilen sich ihre Bedenkzeit ein.
+- **Weltranglisten:** Link-Knöpfe auf der Startseite zu den FIDE-Toplisten (klassisch, Frauen, Junioren, Schnellschach, Blitz), zu Live-Ratings (2700chess), Chess.com, Lichess und zur Engine-Rangliste CCRL. Sie öffnen sich in einem neuen Tab; beim Laden der Seite wird keine Verbindung zu diesen Seiten aufgebaut.
+
 ## chess_joker
 
 Der Knopf **Play Joker** auf der Startseite startet eine Partie gegen **chess_joker**: Stockfish 18 ohne Elo-Begrenzung (Skill Level 20, 2,5 s Bedenkzeit pro Zug) – die stärkste Stufe, die im Browser möglich ist. chess_joker kommentiert seine Züge mit Sprüchen und ist auch im Bot-Menü wählbar. Er ist so stark wie Stockfish im Browser, nicht stärker (Einzelkern-WebAssembly mit kleinem Netz; die Desktop-Version von Stockfish ist deutlich stärker).

@@ -188,6 +188,7 @@
     }
 
     function refreshBoardUi() {
+        syncClock();
         renderBoard();
         updateAdvantageBar();
         updateTurnLabels();
@@ -350,7 +351,7 @@
         continueLearning();
     }
 
-    function startQuickGame() {
+    function startQuickGame(tc = null) {
         const elo = parseInt($('start-bot-elo').value, 10);
         if (BOT_CHOICES.includes(elo)) {
             botElo = elo;
@@ -361,7 +362,7 @@
         if (color === 'r') color = Math.random() < 0.5 ? 'w' : 'b';
         orientation = color;
         continueLearning();
-        startNewBotGame();
+        startNewBotGame(tc);
     }
 
     function renderStartPage() {
@@ -825,6 +826,7 @@
         const found = LESSONS.find(l => l.id === id);
         if (!found) return;
         clearPending();
+        clearClock();
         stopVideo();
         currentLesson = found;
         if (remember) {
@@ -970,7 +972,13 @@
             return { from: m.from, to: m.to, promotion: m.promotion };
         }
         try {
-            const res = await botEngine.search(fen, { options: profile.options, go: profile.go });
+            let go = profile.go;
+            // Auf Zeit: nie mehr als ~1/30 der Restzeit pro Zug verbrauchen.
+            if (clock && /^movetime /.test(go)) {
+                const budget = Math.max(120, Math.floor(clock[chess.turn()] / 30));
+                go = `movetime ${Math.min(parseInt(go.slice(9), 10), budget)}`;
+            }
+            const res = await botEngine.search(fen, { options: profile.options, go });
             if (res.bestmove) return uciToMove(res.bestmove);
         } catch (e) { /* Engine nicht verfügbar → Ersatz-KI */ }
         return pickAiMove(profile.fallbackDepth);
@@ -979,6 +987,7 @@
     /** Der Bot zieht, falls er am Zug ist. Abbruchsicher über gameToken. */
     async function botTurn() {
         if (!isAiMode || chess.game_over() || chess.turn() === playerColor || busy || coachPending) return;
+        if (clock && clock.flagged) return;
         const token = gameToken;
         busy = true;
         updatePracticeText('fb.botThinks', { bot: botName(botElo) });
@@ -1009,6 +1018,108 @@
         } else {
             updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
         }
+    }
+
+    /* ---------- Schachuhr: Bullet 1 min, Blitz 3 min, Rapid 10 min ---------- */
+    const TIME_CONTROLS = { bullet: 60000, blitz: 180000, rapid: 600000 };
+    let clock = null;   // { tc, w, b, running, last, timer, flagged }
+
+    function startClock(tc) {
+        clearClock();
+        clock = { tc, w: TIME_CONTROLS[tc], b: TIME_CONTROLS[tc], running: chess.turn(), last: performance.now(), timer: null, flagged: null };
+        clock.timer = setInterval(tickClock, 100);
+        renderClocks();
+    }
+
+    function stopClock() {
+        if (!clock) return;
+        tickClock();
+        clearInterval(clock.timer);
+        clock.timer = null;
+        clock.running = null;
+        renderClocks();
+    }
+
+    function clearClock() {
+        if (clock) clearInterval(clock.timer);
+        clock = null;
+        renderClocks();
+    }
+
+    function tickClock() {
+        if (!clock || !clock.running) return;
+        const now = performance.now();
+        clock[clock.running] -= now - clock.last;
+        clock.last = now;
+        if (clock[clock.running] <= 0) {
+            clock[clock.running] = 0;
+            onFlag(clock.running);
+            return;
+        }
+        renderClocks();
+    }
+
+    /** Nach jedem Zug: Uhr der Seite am Zug starten. */
+    function syncClock() {
+        if (!clock || !clock.timer || chess.game_over()) return;
+        if (clock.running !== chess.turn()) {
+            tickClock();
+            if (!clock || !clock.timer) return;
+            clock.running = chess.turn();
+            clock.last = performance.now();
+        }
+    }
+
+    /** Zeit abgelaufen: verloren – ausser der Gegner hat nur noch den König (dann remis). */
+    function onFlag(color) {
+        clock.flagged = color;
+        clearInterval(clock.timer);
+        clock.timer = null;
+        clock.running = null;
+        clearPending();
+        const winner = color === 'w' ? 'b' : 'w';
+        const winnerHasMaterial = chess.board().some(row => row.some(p => p && p.color === winner && p.type !== 'k'));
+        playTone('done');
+        if (!winnerHasMaterial) {
+            setMoveBadge('badge.newGame', 'info');
+            updatePracticeText('fb.timeoutDraw');
+        } else if (color === playerColor) {
+            setMoveBadge('badge.mated', 'mistake');
+            updatePracticeText(isJoker() ? 'joker.timeWin' : 'fb.timeoutLoss', { bot: () => botName(botElo) });
+        } else {
+            setMoveBadge('badge.mate', 'good');
+            updatePracticeText('fb.timeoutWin', { bot: () => botName(botElo) });
+        }
+        renderClocks();
+        renderBoard();
+    }
+
+    function fmtClock(ms) {
+        const total = Math.max(0, ms);
+        const m = Math.floor(total / 60000);
+        const sec = Math.floor((total % 60000) / 1000);
+        if (total < 10000) return `${sec}.${Math.floor((total % 1000) / 100)}`;   // unter 10 s mit Zehnteln
+        return `${m}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function renderClocks() {
+        const top = $('clock-top');
+        const bottom = $('clock-bottom');
+        if (!top || !bottom) return;
+        top.classList.toggle('hidden', !clock);
+        bottom.classList.toggle('hidden', !clock);
+        if (!clock) return;
+        const bottomColor = orientation;
+        const topColor = bottomColor === 'w' ? 'b' : 'w';
+        [[top, topColor], [bottom, bottomColor]].forEach(([el, c]) => {
+            el.textContent = fmtClock(clock[c]);
+            const active = clock.running === c;
+            const low = clock[c] < 20000;
+            el.className = 'clock font-mono font-bold text-sm px-2 py-0.5 rounded border ' + (clock.flagged === c
+                ? 'bg-rose-600 text-white border-rose-400'
+                : active ? (low ? 'bg-rose-500/20 text-rose-200 border-rose-500/60' : 'bg-accent text-ui-900 border-accent')
+                    : 'bg-ui-800 text-zinc-300 border-zinc-700/60');
+        });
     }
 
     /** Spruch von chess_joker passend zum eigenen Zug. */
@@ -1164,7 +1275,9 @@
     let modeTag = { key: 'pr.modeLearn' };
     /** Modus-Anzeige im Bot-Spiel; key optional (z. B. 'pr.modeOffBook'). */
     function showBotUi(key) {
-        modeTag = key ? { key } : { key: 'pr.modeBot', vars: { bot: () => botName(botElo) } };
+        modeTag = key ? { key } : clock
+            ? { key: 'pr.modeTimed', vars: { bot: () => botName(botElo), tc: () => t('tc.' + clock.tc) } }
+            : { key: 'pr.modeBot', vars: { bot: () => botName(botElo) } };
         $('joker-badge').classList.toggle('hidden', !isJoker());
         $('practice-mode-tag').textContent = t(modeTag.key, modeTag.vars);
         $('practice-progress').textContent = t(offBook ? 'pr.ownLine' : 'pr.free');
@@ -1172,6 +1285,7 @@
 
     function resetLessonBoard() {
         clearPending();
+        clearClock();
         isAiMode = false;
         offBook = false;
         playerColor = currentLesson.color;
@@ -1243,6 +1357,7 @@
     /** Ab der aktuellen Stellung gegen den gewählten Bot weiterspielen. */
     function startAiContinuation() {
         clearPending();
+        clearClock();
         isAiMode = true;
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
@@ -1259,8 +1374,9 @@
     }
 
     /** Neue Partie ab Grundstellung; du spielst die Farbe, die unten steht. */
-    function startNewBotGame() {
+    function startNewBotGame(tc = null) {
         clearPending();
+        clearClock();
         chess.reset();
         isAiMode = true;
         offBook = false;
@@ -1272,6 +1388,7 @@
         clearUserAnnotations();
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
+        if (TIME_CONTROLS[tc]) startClock(tc);
         showBotUi();
         setMoveBadge('badge.newGame', 'info');
         refreshBoardUi();
@@ -1286,6 +1403,7 @@
     /** Darf der Lernende gerade eine Figur dieser Farbe bewegen? */
     function canPlayerMove(pieceColor) {
         if (chess.game_over() || pendingTimer || busy || coachPending) return false;
+        if (clock && clock.flagged) return false;
         if (chess.turn() !== playerColor) return false;
         if (pieceColor && pieceColor !== playerColor) return false;
         if (!isAiMode && stepIndex >= currentLesson.moves.length) return false;
@@ -1733,7 +1851,7 @@
 
     /** Bot-Modus: Coach prüft den Zug; bei einem Fehler erinnert er, ansonsten zieht der Bot. */
     async function reviewMoveThenBot(fenBefore, moveObj) {
-        if (!coachOn) {
+        if (!coachOn || clock) {   // Auf Zeit: kein Coach (die Uhr würde weiterlaufen)
             setMoveBadge('badge.played', 'info');
             botTurn();
             return;
@@ -1830,6 +1948,7 @@
     }
 
     function undoLastMove() {
+        if (clock) { updatePracticeText('fb.noUndoTimed'); return; }
         clearPending();
         hintMove = null;
         selectedSquare = null;
@@ -1860,6 +1979,7 @@
 
     function flipBoard() {
         orientation = orientation === 'w' ? 'b' : 'w';
+        renderClocks();
         updateTurnLabels();
         renderBoard();
         renderVideoBoard();
@@ -2023,6 +2143,7 @@
 
     function checkEnd() {
         if (!chess.game_over()) return false;
+        stopClock();
         playTone('done');
         if (chess.in_checkmate()) {
             const winnerKey = chess.turn() === 'w' ? 'color.b' : 'color.w';
