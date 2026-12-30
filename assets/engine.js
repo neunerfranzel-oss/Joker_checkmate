@@ -93,6 +93,11 @@
             });
         }
 
+        /** Laufende Suche sofort beenden (liefert dann ihr bisher bestes Ergebnis). */
+        stop() {
+            if (this.worker) this.send('stop');
+        }
+
         /** Reiht einen Auftrag ein; Fehler blockieren die Warteschlange nicht. */
         enqueue(job) {
             const p = this.queue.then(() => this.init()).then(job);
@@ -119,9 +124,11 @@
                 });
                 this.send(`go ${o.go}`);
                 const best = await done;
-                const move = best.split(/\s+/)[1];
+                const parts = best.split(/\s+/);
+                const move = parts[1];
                 return {
                     bestmove: move && move !== '(none)' ? move : null,
+                    ponder: parts[2] === 'ponder' && parts[3] ? parts[3] : null,   // erwartete Antwort des Gegners
                     lines: Object.keys(lines).sort((a, b) => a - b).map(k => lines[k])
                 };
             });

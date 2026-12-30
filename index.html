@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230f">
-    <link rel="stylesheet" href="assets/app.css?v=20261230f">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261230g">
+    <link rel="stylesheet" href="assets/app.css?v=20261230g">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -629,6 +629,20 @@
 
             <!-- Left Column: Advantage Bar + Chessboard + Controls -->
             <div class="lg:col-span-6 flex flex-col items-center">
+                <!-- chess_joker als animierte Figur (nur gegen chess_joker sichtbar) -->
+                <div id="joker-stage" class="joker-stage hidden w-full max-w-[540px] mb-1" aria-live="polite">
+                    <div class="joker-figbox">
+                        <svg class="joker-fig" viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="jkp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#be185d"/></linearGradient><linearGradient id="jkv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path d="M66 132 L60 160 L52 164 L70 164 L74 134 Z" fill="url(#jkv)" stroke="#111" stroke-width="2"/><path d="M94 132 L100 160 L108 164 L90 164 L86 134 Z" fill="url(#jkp)" stroke="#111" stroke-width="2"/><circle cx="50" cy="163" r="4" fill="#fbbf24" stroke="#111" stroke-width="1.5"/><circle cx="110" cy="163" r="4" fill="#fbbf24" stroke="#111" stroke-width="1.5"/><path d="M58 96 L102 96 L108 136 L52 136 Z" fill="url(#jkp)" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M80 96 L80 136 M58 96 L80 116 L102 96 M55 116 L80 136 L105 116" fill="none" stroke="#111" stroke-width="1.5" opacity=".55"/><path d="M66 106 l4 5 -4 5 -4 -5z M94 106 l4 5 -4 5 -4 -5z" fill="#8b5cf6"/><g class="jk-arm jk-arm-l"><path d="M60 100 Q40 104 30 88" fill="none" stroke="url(#jkv)" stroke-width="9" stroke-linecap="round"/><path d="M60 100 Q40 104 30 88" fill="none" stroke="#111" stroke-width="1.2" opacity=".4"/><circle cx="29" cy="86" r="6" fill="#fdf2f8" stroke="#111" stroke-width="2"/></g><g class="jk-arm jk-arm-r"><path d="M100 100 Q120 104 130 88" fill="none" stroke="url(#jkv)" stroke-width="9" stroke-linecap="round"/><path d="M100 100 Q120 104 130 88" fill="none" stroke="#111" stroke-width="1.2" opacity=".4"/><circle cx="131" cy="86" r="6" fill="#fdf2f8" stroke="#111" stroke-width="2"/></g><path d="M54.0 92 L57.7 104 L61.4 92 Z" fill="#ec4899" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M61.4 92 L65.1 104 L68.9 92 Z" fill="#fdf2f8" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M68.9 92 L72.6 104 L76.3 92 Z" fill="#ec4899" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M76.3 92 L80.0 104 L83.7 92 Z" fill="#fdf2f8" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M83.7 92 L87.4 104 L91.1 92 Z" fill="#ec4899" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M91.1 92 L94.9 104 L98.6 92 Z" fill="#fdf2f8" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><path d="M98.6 92 L102.3 104 L106.0 92 Z" fill="#ec4899" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><g class="jk-head"><ellipse cx="80" cy="72" rx="21" ry="22" fill="#fdf2f8" stroke="#111" stroke-width="2.5"/><path d="M71 61 l6 7 -6 7 -6 -7z" fill="#8b5cf6" stroke="#111" stroke-width="1.5"/><circle class="jk-eye" cx="71" cy="68" r="2.6" fill="#111"/><path d="M65 76 l2.5 3 -2.5 3 -2.5 -3z" fill="#ec4899" opacity=".85"/><path d="M89 61 l6 7 -6 7 -6 -7z" fill="#8b5cf6" stroke="#111" stroke-width="1.5"/><circle class="jk-eye" cx="89" cy="68" r="2.6" fill="#111"/><path d="M95 76 l2.5 3 -2.5 3 -2.5 -3z" fill="#ec4899" opacity=".85"/><circle cx="80" cy="74" r="3" fill="#ec4899" stroke="#111" stroke-width="1.2"/><path class="jk-mouth" d="M68 81 Q80 94 92 81 Q80 87 68 81 Z" fill="#7f1d1d" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M58 58 C 48 48, 34 44, 26 30 C 40 30, 58 38, 66 52 Z" fill="url(#jkp)" stroke="#111" stroke-width="2"/><path d="M102 58 C 112 48, 126 44, 134 30 C 120 30, 102 38, 94 52 Z" fill="url(#jkp)" stroke="#111" stroke-width="2"/><path d="M66 54 C 68 36, 74 20, 80 8 C 86 20, 92 36, 94 54 Z" fill="url(#jkv)" stroke="#111" stroke-width="2"/><path d="M56 56 Q80 44 104 56 L102 62 Q80 52 58 62 Z" fill="#fbbf24" stroke="#111" stroke-width="2"/><circle class="jk-bell" cx="25" cy="29" r="5" fill="#fbbf24" stroke="#111" stroke-width="1.8"/><circle class="jk-bell" cx="80" cy="7" r="5" fill="#fbbf24" stroke="#111" stroke-width="1.8"/><circle class="jk-bell" cx="135" cy="29" r="5" fill="#fbbf24" stroke="#111" stroke-width="1.8"/></g></svg>
+                        <div class="joker-balls" aria-hidden="true">
+                            <span class="jball"><span style="background:#fbbf24"></span></span>
+                            <span class="jball"><span style="background:#ec4899"></span></span>
+                            <span class="jball"><span style="background:#8b5cf6"></span></span>
+                            <span class="jball"><span style="background:#22d3ee"></span></span>
+                            <span class="jball"><span style="background:#f8fafc"></span></span>
+                        </div>
+                    </div>
+                    <div id="joker-bubble" class="joker-bubble" role="status"></div>
+                </div>
                 <div class="w-full max-w-[540px] flex items-center justify-between text-xs text-zinc-400 mb-1.5 px-1">
                     <span class="flex items-center gap-2"><span id="opponent-label">Gegner (Schwarz)</span><span id="clock-top" class="hidden"></span></span>
                     <span id="turn-label" class="font-semibold text-zinc-200">Weiß am Zug</span>
@@ -941,19 +955,19 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230f"></script>
-<script src="assets/pieces.js?v=20261230f"></script>
-<script src="assets/i18n.js?v=20261230f"></script>
-<script src="assets/lessons.js?v=20261230f"></script>
-<script src="assets/lessons.i18n.js?v=20261230f"></script>
-<script src="assets/site-config.js?v=20261230f"></script>
-<script src="assets/legal.js?v=20261230f"></script>
-<script src="assets/puzzles.data.js?v=20261230f"></script>
-<script src="assets/elo.js?v=20261230f"></script>
-<script src="assets/premove.js?v=20261230f"></script>
-<script src="vendor/supabase/supabase.js?v=20261230f"></script>
-<script src="assets/online.js?v=20261230f"></script>
-<script src="assets/engine.js?v=20261230f"></script>
-<script src="assets/app.js?v=20261230f"></script>
+<script src="vendor/chess.js?v=20261230g"></script>
+<script src="assets/pieces.js?v=20261230g"></script>
+<script src="assets/i18n.js?v=20261230g"></script>
+<script src="assets/lessons.js?v=20261230g"></script>
+<script src="assets/lessons.i18n.js?v=20261230g"></script>
+<script src="assets/site-config.js?v=20261230g"></script>
+<script src="assets/legal.js?v=20261230g"></script>
+<script src="assets/puzzles.data.js?v=20261230g"></script>
+<script src="assets/elo.js?v=20261230g"></script>
+<script src="assets/premove.js?v=20261230g"></script>
+<script src="vendor/supabase/supabase.js?v=20261230g"></script>
+<script src="assets/online.js?v=20261230g"></script>
+<script src="assets/engine.js?v=20261230g"></script>
+<script src="assets/app.js?v=20261230g"></script>
 </body>
 </html>

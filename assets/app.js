@@ -147,6 +147,7 @@
     }
 
     function clearPending() {
+        if (ponder) { ponder = null; nextPonder = null; if (typeof botEngine !== 'undefined') botEngine.stop(); }
         premoves = [];
         pmSelected = null;
         pmTargets = [];
@@ -993,10 +994,49 @@
                 const budget = Math.max(120, Math.floor(clock[chess.turn()] / 30));
                 go = `movetime ${Math.min(parseInt(go.slice(9), 10), budget)}`;
             }
+            // chess_joker hat in deiner Bedenkzeit schon vorausgerechnet: hast du den erwarteten Zug gespielt?
+            if (isJoker() && ponder && ponder.fen === fen) {
+                const pre = await ponder.promise;
+                ponder = null;
+                if (pre && pre.bestmove) {
+                    ponderHit = true;
+                    nextPonder = pre.ponder;
+                    return uciToMove(pre.bestmove);
+                }
+            }
+            await cancelPonder();
             const res = await botEngine.search(fen, { options: profile.options, go });
+            nextPonder = res.ponder;
             if (res.bestmove) return uciToMove(res.bestmove);
         } catch (e) { /* Engine nicht verfügbar → Ersatz-KI */ }
         return pickAiMove(profile.fallbackDepth);
+    }
+
+    /* ---------- chess_joker rechnet in deiner Bedenkzeit voraus („Pondern“) ---------- */
+    let ponder = null;        // { fen, promise } – Stellung nach deinem erwarteten Zug
+    let nextPonder = null;    // von Stockfish erwartete Antwort (UCI)
+    let ponderHit = false;
+
+    /** Nach dem Joker-Zug: deinen wahrscheinlichsten Zug annehmen und die Antwort schon ausrechnen. */
+    function startPonder() {
+        const uci = nextPonder;
+        nextPonder = null;
+        if (!isJoker() || !uci || chess.game_over()) return;
+        const c = new Chess(chess.fen());
+        if (!c.move(uciToMove(uci))) return;
+        const profile = botProfile(JOKER_ELO);
+        let go = profile.go;
+        if (clock) go = `movetime ${Math.max(150, Math.min(4000, Math.floor(clock[chess.turn() === 'w' ? 'b' : 'w'] / 25)))}`;
+        else go = 'movetime 4000';   // keine Gnade: in deiner Bedenkzeit rechnet er länger als sonst
+        ponder = { uci, fen: c.fen(), promise: botEngine.search(c.fen(), { options: profile.options, go }).catch(() => null) };
+    }
+
+    async function cancelPonder() {
+        if (!ponder) return;
+        const p = ponder;
+        ponder = null;
+        botEngine.stop();
+        await p.promise;
     }
 
     /** Der Bot zieht, falls er am Zug ist. Abbruchsicher über gameToken. */
@@ -1006,6 +1046,8 @@
         const token = gameToken;
         busy = true;
         updatePracticeText('fb.botThinks', { bot: botName(botElo) });
+        if (isJoker()) setJokerState('thinking');
+        ponderHit = false;
         const started = Date.now();
         let mv = null;
         try {
@@ -1028,8 +1070,11 @@
         const san = res.san;
         if (checkEnd()) return;
         if (isJoker()) {
-            const quip = jokerQuip(res);
+            const quip = ponderHit ? `joker.predicted${1 + Math.floor(Math.random() * 3)}` : jokerQuip(res);
             updatePracticeText('fb.jokerPlayed', { move: () => toDeSan(san), quip: () => t(quip) });
+            setJokerState('juggling');
+            if (ponderHit || Math.random() < 0.6) jokerSay(quip);
+            startPonder();
         } else {
             updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
         }
@@ -1235,6 +1280,10 @@
     /** Partie gegen Bot beendet: Elo anpassen (falls gewertet) und Ergebnisfenster zeigen. */
     function finishBotGame(score, reason) {
         if (!isAiMode) return;
+        if (isJoker()) {
+            setJokerState(score === 1 ? 'lost' : score === 0 ? 'won' : 'juggling-stop');
+            jokerSay(score === 1 ? 'joker.bubbleLost' : score === 0 ? 'joker.bubbleWon' : 'joker.bubbleDraw', 6000);
+        }
         const before = myElo.elo;
         let after = before;
         const wasRated = ratedGame;
@@ -1306,6 +1355,73 @@
         if (r && r.onNew) r.onNew();
     }
 
+    /* ---------- chess_joker als animierte Figur ---------- */
+    let jokerState = 'hidden';
+    let jugglingSince = 0;
+    let jokerTimer = null;
+    let bubbleTimer = null;
+    let lastBubble = null;
+
+    /** hidden | juggling (du überlegst) | thinking (Joker rechnet) | won | lost | juggling-stop */
+    function setJokerState(state) {
+        const stage = $('joker-stage');
+        if (!stage) return;
+        jokerState = state;
+        stage.classList.toggle('hidden', state === 'hidden');
+        ['juggling', 'thinking', 'won', 'lost'].forEach(c => stage.classList.toggle(c, state === c));
+        clearInterval(jokerTimer);
+        if (state === 'hidden') { hideBubble(); return; }
+        if (state === 'juggling') {
+            jugglingSince = Date.now();
+            let nextQuip = Date.now() + 9000 + Math.random() * 6000;
+            setBalls(3);
+            jokerTimer = setInterval(() => {
+                const secs = (Date.now() - jugglingSince) / 1000;
+                setBalls(secs > 16 ? 5 : secs > 8 ? 4 : 3);   // je länger du überlegst, desto mehr Bälle
+                if (Date.now() > nextQuip) {
+                    jokerSay(`joker.jug${1 + Math.floor(Math.random() * 8)}`);
+                    nextQuip = Date.now() + 10000 + Math.random() * 7000;
+                }
+            }, 500);
+        }
+        if (state === 'thinking' && Math.random() < 0.35) jokerSay(`joker.think${1 + Math.floor(Math.random() * 3)}`, 2200);
+    }
+
+    function setBalls(n) {
+        const balls = document.querySelectorAll('#joker-stage .jball');
+        const current = [...balls].filter(b => b.classList.contains('on')).length;
+        if (current === n) return;
+        const period = 1.6;
+        balls.forEach((b, i) => {
+            b.classList.toggle('on', i < n);
+            const delay = `${(-i * period / n).toFixed(3)}s`;
+            b.style.setProperty('--jd', delay);
+            // Animation neu starten, damit die Bälle gleichmässig verteilt bleiben
+            b.style.animation = 'none';
+            b.firstElementChild.style.animation = 'none';
+            void b.offsetWidth;
+            b.style.animation = '';
+            b.firstElementChild.style.animation = '';
+        });
+    }
+
+    /** Sprechblase (Text über Sprachschlüssel, wird beim Sprachwechsel neu übersetzt). */
+    function jokerSay(key, ms = 3800) {
+        const bubble = $('joker-bubble');
+        if (!bubble || jokerState === 'hidden') return;
+        lastBubble = key;
+        bubble.textContent = t(key);
+        bubble.classList.add('show');
+        clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(hideBubble, ms);
+    }
+
+    function hideBubble() {
+        const bubble = $('joker-bubble');
+        if (bubble) bubble.classList.remove('show');
+        lastBubble = null;
+    }
+
     /** Spruch von chess_joker passend zum eigenen Zug. */
     function jokerQuip(res) {
         const pick = (prefix, n) => `${prefix}${1 + Math.floor(Math.random() * n)}`;
@@ -1324,6 +1440,7 @@
         continueLearning();
         startNewBotGame();
         updatePracticeText('fb.jokerHello');
+        jokerSay('joker.hello', 5000);
     }
 
     /* ---------- Coach ---------- */
@@ -1452,6 +1569,7 @@
 
     function showLessonUi() {
         $('joker-badge').classList.add('hidden');
+        setJokerState('hidden');
         modeTag = { key: 'pr.modeLearn' };
         $('practice-mode-tag').textContent = t('pr.modeLearn');
     }
@@ -1463,6 +1581,7 @@
             ? { key: 'pr.modeTimed', vars: { bot: () => botName(botElo), tc: () => t('tc.' + clock.tc) } }
             : { key: 'pr.modeBot', vars: { bot: () => botName(botElo) } };
         $('joker-badge').classList.toggle('hidden', !isJoker());
+        if (!isJoker()) setJokerState('hidden');
         $('practice-mode-tag').textContent = t(modeTag.key, modeTag.vars);
         $('practice-progress').textContent = t(offBook ? 'pr.ownLine' : 'pr.free');
     }
@@ -1583,6 +1702,7 @@
         setMoveBadge('badge.newGame', 'info');
         refreshBoardUi();
         watchEngine(botEngine);
+        if (isJoker()) setJokerState(playerColor === 'b' ? 'thinking' : 'juggling');
         if (playerColor === 'b') botTurn();
         else updatePracticeText('fb.newGame', { bot: botName(botElo), color: () => t('color.w') });
     }
@@ -2722,6 +2842,7 @@
     window.JC = {
         t, pieceSvg, playTone, toDeSan, showView, showResult, hideResult,
         premovesEnabled: () => uiPremoves,
+        jokerPrediction: () => (ponder ? ponder.uci : null),   // für Tests: erwarteter Zug
         getMyElo: () => ({ ...myElo }),
         getProgress() {
             return { learned: [...learnedSet], puzzles: { ...pzState.done }, botElo: { ...myElo } };
@@ -2860,6 +2981,7 @@
         if (window.JCOnline) window.JCOnline.refresh();
         renderResult();
         renderMyElo();
+        if (lastBubble) $('joker-bubble').textContent = t(lastBubble);
         setEngineStatus(engineStatusKey);
         $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
         $('move-badge').textContent = t(lastBadge.key);

@@ -131,6 +131,8 @@ Partien gegen die Bots und chess_joker zählen für eine eigene Elo (Start 100, 
 
 Der Knopf **Play Joker** auf der Startseite startet eine Partie gegen **chess_joker**: Stockfish 18 ohne Elo-Begrenzung (Skill Level 20, 2,5 s Bedenkzeit pro Zug) – die stärkste Stufe, die im Browser möglich ist. chess_joker kommentiert seine Züge mit Sprüchen und ist auch im Bot-Menü wählbar. Er ist so stark wie Stockfish im Browser, nicht stärker (Einzelkern-WebAssembly mit kleinem Netz; die Desktop-Version von Stockfish ist deutlich stärker).
 
+Gegen chess_joker steht eine animierte Joker-Figur über dem Brett: Solange du überlegst, jongliert sie 3–5 Bälle (je länger du denkst, desto mehr) und kommentiert in einer Sprechblase. chess_joker rechnet in deiner Bedenkzeit voraus (Stockfish-Zugvorhersage, „Pondern“): Spielst du den erwarteten Zug, antwortet er sofort.
+
 Das Bild `assets/chess-joker.svg` ist eine eigene Zeichnung (Hofnarr als Spielkarte); die Schachfiguren darin sind die Cburnett-Figuren (BSD).
 
 ## Lernaufgaben

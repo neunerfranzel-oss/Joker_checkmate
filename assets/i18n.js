@@ -511,7 +511,25 @@
         'lb.title': "Joker_checkmate-Rangliste",
         'lb.intro': "Die besten Spieler dieser App nach Elo – gespielt online gegen Menschen.",
         'lb.more': "Ganze Rangliste & online spielen",
-        'lb.notReady': "Die App-Rangliste startet, sobald der Online-Modus eingerichtet ist. Bis dahin sammelst du deine Elo gegen die Bots."
+        'lb.notReady': "Die App-Rangliste startet, sobald der Online-Modus eingerichtet ist. Bis dahin sammelst du deine Elo gegen die Bots.",
+        'joker.hello': "Hallo! Ich bin chess_joker. Du hast Weiss – ich kenne deine Züge schon jetzt. Keine Gnade!",
+        'joker.jug1': "Na, wird das heute noch was?",
+        'joker.jug2': "Ich weiss schon, welchen Zug du spielen willst …",
+        'joker.jug3': "Keine Gnade!",
+        'joker.jug4': "Drei Bälle, vier Bälle … und du überlegst immer noch?",
+        'joker.jug5': "Tick, tack, tick, tack!",
+        'joker.jug6': "Ich habe deinen Plan schon durchschaut.",
+        'joker.jug7': "Nimm dir ruhig Zeit – helfen wird es dir nicht.",
+        'joker.jug8': "Hihi! Ich könnte das stundenlang machen.",
+        'joker.think1': "Hmm … interessant.",
+        'joker.think2': "Moment, ich rechne kurz 30 Züge voraus.",
+        'joker.think3': "Ach so, das …",
+        'joker.predicted1': "Wusste ich’s doch!",
+        'joker.predicted2': "Genau diesen Zug habe ich erwartet.",
+        'joker.predicted3': "Vorhersehbar – meine Antwort war schon fertig!",
+        'joker.bubbleWon': "Schachmatt! Der Joker gewinnt – wie immer. Revanche?",
+        'joker.bubbleLost': "Was?! Du hast den Joker geschlagen … Respekt!",
+        'joker.bubbleDraw': "Remis? Na gut – diesmal lasse ich dich davonkommen."
     };
 
     const en = {
@@ -1016,7 +1034,25 @@
         'lb.title': "Joker_checkmate leaderboard",
         'lb.intro': "The best players of this app by Elo – played online against people.",
         'lb.more': "Full leaderboard & play online",
-        'lb.notReady': "The app leaderboard starts as soon as online mode is set up. Until then you collect your Elo against the bots."
+        'lb.notReady': "The app leaderboard starts as soon as online mode is set up. Until then you collect your Elo against the bots.",
+        'joker.hello': "Hello! I am chess_joker. You have White – I already know your moves. No mercy!",
+        'joker.jug1': "Well, are we getting anywhere today?",
+        'joker.jug2': "I already know which move you want to play …",
+        'joker.jug3': "No mercy!",
+        'joker.jug4': "Three balls, four balls … and you are still thinking?",
+        'joker.jug5': "Tick, tock, tick, tock!",
+        'joker.jug6': "I have already seen through your plan.",
+        'joker.jug7': "Take your time – it won’t help you.",
+        'joker.jug8': "Hehe! I could do this for hours.",
+        'joker.think1': "Hmm … interesting.",
+        'joker.think2': "One moment, just calculating 30 moves ahead.",
+        'joker.think3': "Oh, that …",
+        'joker.predicted1': "I knew it!",
+        'joker.predicted2': "Exactly the move I expected.",
+        'joker.predicted3': "Predictable – my reply was already ready!",
+        'joker.bubbleWon': "Checkmate! The Joker wins – as always. Rematch?",
+        'joker.bubbleLost': "What?! You beat the Joker … respect!",
+        'joker.bubbleDraw': "A draw? Fine – I’ll let you off this time."
     };
 
     const da = {
@@ -1521,7 +1557,25 @@
         'lb.title': "Joker_checkmate-rangliste",
         'lb.intro': "De bedste spillere i denne app efter Elo – spillet online mod mennesker.",
         'lb.more': "Hele ranglisten & spil online",
-        'lb.notReady': "App-ranglisten starter, så snart online-tilstanden er sat op. Indtil da samler du din Elo mod bots."
+        'lb.notReady': "App-ranglisten starter, så snart online-tilstanden er sat op. Indtil da samler du din Elo mod bots.",
+        'joker.hello': "Hej! Jeg er chess_joker. Du har hvid – jeg kender allerede dine træk. Ingen nåde!",
+        'joker.jug1': "Nå, bliver det til noget i dag?",
+        'joker.jug2': "Jeg ved allerede, hvilket træk du vil spille …",
+        'joker.jug3': "Ingen nåde!",
+        'joker.jug4': "Tre bolde, fire bolde … og du tænker stadig?",
+        'joker.jug5': "Tik, tak, tik, tak!",
+        'joker.jug6': "Jeg har allerede gennemskuet din plan.",
+        'joker.jug7': "Tag dig bare god tid – det hjælper dig ikke.",
+        'joker.jug8': "Hihi! Det her kunne jeg gøre i timevis.",
+        'joker.think1': "Hmm … interessant.",
+        'joker.think2': "Et øjeblik, jeg regner lige 30 træk frem.",
+        'joker.think3': "Nå, det …",
+        'joker.predicted1': "Det vidste jeg!",
+        'joker.predicted2': "Præcis det træk, jeg ventede.",
+        'joker.predicted3': "Forudsigeligt – mit svar var allerede klar!",
+        'joker.bubbleWon': "Skakmat! Jokeren vinder – som altid. Revanche?",
+        'joker.bubbleLost': "Hvad?! Du slog jokeren … respekt!",
+        'joker.bubbleDraw': "Remis? Fint – denne gang slipper du."
     };
 
     /** Britische → amerikanische Schreibweise (nur ganze Wortteile, Gross-/Kleinschreibung bleibt). */
