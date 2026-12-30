@@ -56,7 +56,9 @@
             p(`Nur wenn du dich anmeldest, werden Daten auf einem Server gespeichert. Dafür nutzen wir Supabase (Supabase, Inc., USA) als Auftragsverarbeiter; die Datenbank liegt in der EU (Frankfurt). Die Anmeldung erfolgt über Google (Google Ireland Limited bzw. Google LLC): Dabei erhalten wir von Google deine E-Mail-Adresse, deinen Namen und dein Profilbild. Diese Angaben speichert Supabase für die Anmeldung; sie sind für andere nie sichtbar und werden nicht weiter verwendet.`),
             ul([
                 'Öffentlich sichtbar (Rangliste): dein selbst gewählter Spielername, Elo-Wertung und Anzahl Siege/Remis/Niederlagen.',
-                'Für die beteiligten Spieler sichtbar: Partien (Züge, Bedenkzeit, Ergebnis) und die gesendeten Chat-Sätze (nur vorgegebene Sätze, kein freier Text).',
+                'Öffentlich sichtbar (Profil): deine beendeten, gewerteten Partien mit Zügen, Gegner, Ergebnis und Elo-Änderung sowie ein Hinweis, falls dein Konto wegen Fair Play gesperrt ist.',
+                'Nur für die beteiligten Spieler: laufende Partien und die gesendeten Chat-Sätze (nur vorgegebene Sätze, kein freier Text).',
+                'Fair Play: Beendete Partien werden automatisch mit der Schach-Engine Stockfish geprüft (auf Servern von GitHub, USA). Dabei werden Züge und Zugzeiten ausgewertet. Erkennt die Prüfung eindeutige Engine-Hilfe, wird das Konto beim ersten Mal 7 Tage, beim zweiten Mal dauerhaft gesperrt, und die Gegner erhalten verlorene Elo-Punkte zurück. Du kannst jederzeit verlangen, dass ein Mensch die Entscheidung überprüft – schreib dazu an die oben genannte Kontaktstelle.',
                 'Nur für dich: dein Lernfortschritt (Lektionen, Lernaufgaben), damit er auf allen Geräten gleich ist.',
                 'Technisch: Supabase speichert Zugriffsprotokolle (z. B. IP-Adresse) zur Sicherheit; im Browser wird die Anmeldung im localStorage gespeichert.'
             ]),
@@ -124,7 +126,9 @@
             p(`Data is only stored on a server if you sign in. For this we use Supabase (Supabase, Inc., USA) as a processor; the database is located in the EU (Frankfurt). Sign-in works via Google (Google Ireland Limited or Google LLC): Google gives us your e-mail address, your name and your profile picture. Supabase stores these for sign-in; they are never visible to others and are not used for anything else.`),
             ul([
                 'Publicly visible (leaderboard): your self-chosen player name, Elo rating and number of wins/draws/losses.',
-                'Visible to the players involved: games (moves, time control, result) and the chat phrases sent (preset phrases only, no free text).',
+                'Publicly visible (profile): your finished, rated games with moves, opponent, result and Elo change, plus a notice if your account is banned for fair-play reasons.',
+                'Only for the players involved: running games and the chat phrases sent (preset phrases only, no free text).',
+                'Fair play: finished games are checked automatically with the Stockfish chess engine (on GitHub servers, USA), analysing moves and move times. If the check finds clear engine assistance, the account is banned for 7 days the first time and permanently the second time, and opponents get their lost Elo back. You can always ask for a human to review the decision – write to the contact above.',
                 'Only for you: your learning progress (lessons, puzzles), so it is the same on all devices.',
                 'Technical: Supabase keeps access logs (e.g. IP address) for security; your browser stores the sign-in in localStorage.'
             ]),
@@ -192,7 +196,9 @@
             p(`Kun hvis du logger ind, gemmes data på en server. Til det bruger vi Supabase (Supabase, Inc., USA) som databehandler; databasen ligger i EU (Frankfurt). Login sker via Google (Google Ireland Limited eller Google LLC): Google giver os din e-mailadresse, dit navn og dit profilbillede. Supabase gemmer dem til login; de er aldrig synlige for andre og bruges ikke til andet.`),
             ul([
                 'Offentligt synligt (rangliste): dit selvvalgte spillernavn, Elo-rating og antal sejre/remis/nederlag.',
-                'Synligt for de involverede spillere: partier (træk, betænkningstid, resultat) og de sendte chatsætninger (kun faste sætninger, ingen fri tekst).',
+                'Offentligt synligt (profil): dine afsluttede, ratede partier med træk, modstander, resultat og Elo-ændring samt en besked, hvis din konto er spærret af fair play-hensyn.',
+                'Kun for de involverede spillere: igangværende partier og de sendte chatsætninger (kun faste sætninger, ingen fri tekst).',
+                'Fair play: Afsluttede partier kontrolleres automatisk med skakmotoren Stockfish (på GitHubs servere, USA), hvor træk og tænketider analyseres. Finder kontrollen tydelig motorhjælp, spærres kontoen første gang i 7 dage og anden gang permanent, og modstanderne får tabte Elo-point tilbage. Du kan altid kræve, at et menneske gennemgår afgørelsen – skriv til kontakten ovenfor.',
                 'Kun for dig: dit læringsfremskridt (lektioner, opgaver), så det er ens på alle enheder.',
                 'Teknisk: Supabase gemmer adgangslogs (fx IP-adresse) af sikkerhedshensyn; browseren gemmer login i localStorage.'
             ]),

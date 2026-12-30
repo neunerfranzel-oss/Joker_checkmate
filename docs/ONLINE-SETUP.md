@@ -17,7 +17,7 @@ Dauer: etwa 30–45 Minuten. Die Konten bei Supabase und Google musst du selbst 
 
 1. Im Dashboard **SQL Editor → New query** öffnen.
 2. Den ganzen Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) einfügen und **Run** klicken.
-3. Kontrolle: Unter **Table Editor** gibt es jetzt `profiles`, `games`, `game_chat`, `progress`.
+3. Kontrolle: Unter **Table Editor** gibt es jetzt `profiles`, `games`, `game_chat`, `progress`, `cheat_reports` und die Ansicht `leaderboard`.
 
 ## 3. Server-Funktion „play“ bereitstellen
 
@@ -65,6 +65,19 @@ Ausserdem `operatorName` und `email` ausfüllen: Mit Konten werden Personendaten
 
 Committen und pushen – nach 1–2 Minuten ist der Online-Modus live.
 
+## 6. Anti-Cheat-KI aktivieren
+
+Die Prüfung läuft als GitHub Action alle 15 Minuten (`.github/workflows/anticheat.yml`) und braucht zwei Repository-Secrets:
+
+1. Auf GitHub im Repository **Settings → Secrets and variables → Actions → New repository secret**.
+2. `SUPABASE_URL` = Project URL (wie oben).
+3. `SUPABASE_SERVICE_ROLE_KEY` = **service_role** Key aus Supabase (Project Settings → API). Nur hier eintragen – nie in die Website.
+4. Unter **Actions → Anti-Cheat → Run workflow** einmal von Hand starten und im Protokoll prüfen, dass „Keine neuen Partien“ oder „… Partien geprüft“ erscheint.
+
+Regeln (in `tools/anticheat/rules.mjs`): Gewertet werden Partien mit mindestens 20 eigenen Zügen nach der Eröffnung. Verdächtig ist ein Spieler nur, wenn er im Schnitt höchstens 0,12 Bauern pro Zug verliert **und** mindestens 85 % Engine-Bestzüge spielt – das schaffen Menschen praktisch nie. Folge: 1. Mal 7 Tage Sperre, 2. Mal dauerhaft; die Gegner bekommen verlorene Elo zurück. Jede Sperre steht in der Tabelle `cheat_reports` (im Supabase-Dashboard einsehbar). Eine Sperre aufheben: in `profiles` bei dem Konto `banned_until` leeren bzw. `ban_permanent` auf `false` setzen.
+
+Hinweis: GitHub pausiert geplante Actions, wenn im Repository 60 Tage lang nichts passiert – dann unter **Actions** wieder aktivieren.
+
 ## Was wo passiert
 
 | Teil | Datei | Aufgabe |
@@ -72,7 +85,8 @@ Committen und pushen – nach 1–2 Minuten ist der Online-Modus live.
 | Datenbank | `supabase/schema.sql` | Tabellen, Zugriffsregeln (RLS), Gegnersuche, Einladung, Realtime |
 | Server | `supabase/functions/play/index.ts` | prüft jeden Zug, die Uhr, Remis/Aufgabe/Zeit, berechnet Elo, löscht Konten |
 | Spiellogik | `supabase/functions/play/logic.mjs` | reine Funktionen, getestet in `tests/online.test.js` |
-| Browser | `assets/online.js` | Login, Lobby, Brett, Uhren, Chat-Sätze, Rangliste, Archiv, Fortschritt-Sync |
+| Browser | `assets/online.js` | Login, Lobby, Brett, Uhren, Vorzüge, Chat-Sätze, Rangliste, Profile, Spielverlauf, Ergebnisfenster, Fortschritt-Sync |
+| Anti-Cheat | `tools/anticheat/` | Stockfish-Analyse beendeter Partien, Sperren, Elo-Ausgleich |
 
 Sicherheit: Clients können Profile, Elo und Partien nicht direkt ändern – nur die Server-Funktion mit der Service-Rolle. Der Chat erlaubt nur 10 vorgegebene Sätze (Schutz von Kindern). Spielernamen werden geprüft (3–20 Zeichen, einfache Sperrliste); echte Namen und E-Mails sind nie öffentlich.
 

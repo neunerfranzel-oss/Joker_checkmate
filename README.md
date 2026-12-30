@@ -108,13 +108,19 @@ Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grü
 Unter **Online** (`#online`) spielt man mit einem Konto (Anmeldung mit Google) gegen andere Menschen:
 
 - Gegnersuche für Bullet (1 min), Blitz (3 min) und Rapid (10 min) oder Einladung eines Freundes per Link
-- Elo-Wertung (Start 1200), öffentliche Rangliste, eigenes Partiearchiv
+- Elo nach Stufen (Start 100; siehe `assets/elo.js`), Joker_checkmate-Rangliste (auch auf der Startseite), Profile mit Spielverlauf und Elo-Verlauf
+- Vorzüge (Premoves) wie auf chess.com – abschaltbar in den Einstellungen; Ergebnisfenster mit Elo-Änderung, das Brett bleibt stehen
+- Anti-Cheat-KI: prüft beendete Partien mit Stockfish, sperrt bei Engine-Hilfe 7 Tage, beim zweiten Mal dauerhaft (`tools/anticheat/`)
 - Remis anbieten, aufgeben, abbrechen (vor dem 2. Zug), Zeitüberschreitung
 - Chat mit 10 vorgegebenen Sätzen (kein freier Text – auch Kinder spielen mit)
 - Lernfortschritt (Lektionen und Lernaufgaben) wird auf allen Geräten synchronisiert
 - Konto jederzeit löschbar
 
 Technik: Supabase (Datenbank in der EU, Realtime, Login) plus Edge Function, die jeden Zug und die Uhr prüft. Einrichtung Schritt für Schritt: [docs/ONLINE-SETUP.md](docs/ONLINE-SETUP.md). Ohne Einrichtung zeigt der Bereich nur einen Hinweis; alles andere bleibt unverändert.
+
+## Elo gegen Bots
+
+Partien gegen die Bots und chess_joker zählen für eine eigene Elo (Start 100, gespeichert im Browser, bei Anmeldung auf allen Geräten). Gewinnt der Schwächere, gibt es viele Punkte (Unterschied 1–9: 10, 10–30: 50, … ab 1001: 100), gewinnt der Stärkere, wenige. Zurücknehmen macht die Partie ungewertet. Nach Matt erscheint ein Ergebnisfenster mit der Elo-Änderung; das Brett bleibt stehen.
 
 ## Partien auf Zeit & Weltranglisten
 

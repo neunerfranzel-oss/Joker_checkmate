@@ -20,3 +20,17 @@ jobs:
         run: |
           npm run build:css
           git diff --exit-code assets/tailwind.css || (echo "::error::assets/tailwind.css ist veraltet – bitte 'npm run build:css' ausführen und committen." && exit 1)
+
+  anticheat-selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Stockfish installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
+      - name: Anti-Cheat-KI Selbsttest (Engine, Matt in 1, keine Fehlalarme)
+        env:
+          STOCKFISH: /usr/games/stockfish
+        run: node tools/anticheat/anticheat.mjs --selftest

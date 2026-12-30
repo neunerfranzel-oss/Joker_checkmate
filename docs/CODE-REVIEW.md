@@ -97,3 +97,11 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - Kinderschutz: keine freien Texte, Spielername statt Klarname, Hinweis „unter 16 nur mit Erlaubnis der Eltern“, Konto löschbar.
 - Tests: `tests/online.test.js` (Logik + Schema in PGlite inkl. RLS), Browser-Test mit nachgebautem Supabase-Client (zwei Spieler: Suche, Züge, Chat, Remis, Elo, Archiv, Rangliste, Einladung, Abbruch). Die Edge Function ist mit `deno check` typgeprüft.
 - Einrichtung: docs/ONLINE-SETUP.md.
+
+## 12. Elo-Stufen, Vorzüge, Ergebnisfenster, Profile, Anti-Cheat (Dezember 2026)
+
+- Elo nach Vorgabe des Betreibers (assets/elo.js, identisch in logic.mjs; tests/elo.test.js vergleicht beide): Start 100, Überraschungssieg 10/50/60/70/80/90/100 nach Unterschied, Favoritensieg 10/8/6/4/2/1, Remis ab 10 Unterschied ¼ des Überraschungswerts, Untergrenze 0, Gewinn = Verlust.
+- Vorzüge (assets/premove.js): geometrische Ziele, mehrere hintereinander, Ausführung sobald am Zug, sonst verfallen alle; Rechtsklick/Klick ins Leere löscht. Bots und Online.
+- Ergebnisfenster für Bots und Online, Brett bleibt stehen; Bot-Elo lokal (ungewertet nach Zurücknehmen/Lektion).
+- Profile: öffentliche beendete Partien (RLS), Spielverlauf, Elo-Verlauf aus white/black_elo + diff; Rangliste über View ohne gesperrte Konten.
+- Anti-Cheat: GitHub Action alle 15 min, Stockfish Tiefe 14, ACPL ≤ 12 und ≥ 85 % Bestzüge über ≥ 20 Züge (ohne Eröffnung, entschiedene und erzwungene Züge); Sperre 7 Tage / dauerhaft, Elo-Rückerstattung, Bericht in cheat_reports; Server verweigert gesperrten Konten neue Partien. Selbsttest in der CI. Recht auf menschliche Überprüfung in der Datenschutzerklärung.

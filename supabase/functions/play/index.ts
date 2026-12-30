@@ -71,6 +71,13 @@ Deno.serve(async (req) => {
         const body = await req.json().catch(() => ({}));
         const now = Date.now();
 
+        // Gesperrte Konten (Fair Play) dürfen keine neuen Partien beginnen.
+        if (['seek', 'challenge', 'join'].includes(body.action)) {
+            const { data: me } = await admin.from('profiles').select('ban_permanent, banned_until').eq('id', user.id).maybeSingle();
+            const ban = L.banStatus(me, now);
+            if (ban) return reply({ error: 'banned', ban }, 403);
+        }
+
         switch (body.action) {
             case 'seek': {
                 const ms = L.TIME_CONTROLS[body.tc as keyof typeof L.TIME_CONTROLS];

@@ -1,0 +1,31 @@
+name: Anti-Cheat
+
+# Prüft alle 15 Minuten beendete Online-Partien mit Stockfish und sperrt Konten mit Engine-Spiel
+# (1. Mal 7 Tage, 2. Mal dauerhaft). Benötigt die Repository-Secrets SUPABASE_URL und
+# SUPABASE_SERVICE_ROLE_KEY (siehe docs/ONLINE-SETUP.md). Ohne Secrets passiert nichts.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: anticheat
+  cancel-in-progress: false
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Stockfish installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
+      - name: Partien prüfen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STOCKFISH: /usr/games/stockfish
+        run: node tools/anticheat/anticheat.mjs

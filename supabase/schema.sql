@@ -8,11 +8,14 @@ create table if not exists public.profiles (
     id uuid primary key references auth.users (id) on delete cascade,
     username text not null unique check (username ~ '^[A-Za-z0-9_]{3,20}$'),
     username_set boolean not null default false,
-    elo integer not null default 1200,
+    elo integer not null default 100 check (elo >= 0),
     games integer not null default 0,
     wins integer not null default 0,
     draws integer not null default 0,
     losses integer not null default 0,
+    banned_until timestamptz,                       -- Fair-Play-Sperre (1. Mal: 7 Tage)
+    ban_permanent boolean not null default false,   -- 2. Mal: dauerhaft
+    ban_count integer not null default 0,
     created_at timestamptz not null default now()
 );
 -- Bewusst keine E-Mail, kein Klarname: Profile sind öffentlich sichtbar (Rangliste).
@@ -57,6 +60,8 @@ create table if not exists public.games (
     black_elo integer,
     white_diff integer,
     black_diff integer,
+    move_times text not null default '',            -- verbrauchte Zeit je Halbzug in ms (für Anti-Cheat)
+    analyzed boolean not null default false,        -- von der Anti-Cheat-KI geprüft
     seek_ping timestamptz not null default now(),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
@@ -67,6 +72,20 @@ create index if not exists games_black_idx on public.games (black, created_at de
 
 -- Realtime: vollständige Zeilen bei Änderungen senden
 alter table public.games replica identity full;
+
+create index if not exists games_unanalyzed_idx on public.games (created_at) where status = 'finished' and analyzed = false;
+
+-- ---------------------------------------------------------------- Anti-Cheat-Berichte (nur Server)
+create table if not exists public.cheat_reports (
+    id bigint generated always as identity primary key,
+    user_id uuid references public.profiles (id) on delete cascade,
+    game_id uuid references public.games (id) on delete set null,
+    moves integer not null,
+    acpl numeric not null,          -- durchschnittlicher Verlust in Hundertstel-Bauern
+    match_rate numeric not null,    -- Anteil Engine-Bestzüge
+    action text not null check (action in ('ban_week', 'ban_permanent')),
+    created_at timestamptz not null default now()
+);
 
 -- ---------------------------------------------------------------- Chat (nur vordefinierte Sätze)
 create table if not exists public.game_chat (
@@ -90,6 +109,7 @@ alter table public.profiles enable row level security;
 alter table public.games enable row level security;
 alter table public.game_chat enable row level security;
 alter table public.progress enable row level security;
+alter table public.cheat_reports enable row level security;   -- keine Policy: nur Service-Rolle
 
 drop policy if exists "Profile sind öffentlich lesbar" on public.profiles;
 create policy "Profile sind öffentlich lesbar" on public.profiles for select using (true);
@@ -103,6 +123,11 @@ create or replace function public.chat_count(p_game uuid, p_user uuid)
 returns integer language sql stable security definer set search_path = public as $$
     select count(*)::int from public.game_chat where game_id = p_game and user_id = p_user
 $$;
+
+-- Beendete, gewertete Partien sind öffentlich (Spielverlauf im Profil), laufende nur für die Spieler.
+drop policy if exists "Beendete Partien sind öffentlich" on public.games;
+create policy "Beendete Partien sind öffentlich" on public.games for select
+    using (status = 'finished' and result in ('1-0', '0-1', '1/2-1/2'));
 
 drop policy if exists "Spieler sehen Chat ihrer Partien" on public.game_chat;
 create policy "Spieler sehen Chat ihrer Partien" on public.game_chat for select to authenticated
@@ -123,6 +148,15 @@ create policy "Eigener Fortschritt" on public.progress for all to authenticated
 -- Clients dürfen Profile und Partien nicht direkt ändern (nur die Edge Function mit Service-Rolle).
 revoke insert, update, delete on public.profiles from anon, authenticated;
 revoke insert, update, delete on public.games from anon, authenticated;
+
+-- ---------------------------------------------------------------- Rangliste (ohne gesperrte Konten)
+create or replace view public.leaderboard as
+    select id, username, elo, games, wins, draws, losses
+    from public.profiles
+    where games > 0 and not ban_permanent and (banned_until is null or banned_until < now())
+    order by elo desc, games desc
+    limit 100;
+grant select on public.leaderboard to anon, authenticated;
 
 -- ---------------------------------------------------------------- Gegnersuche (atomar)
 -- Sucht eine wartende öffentliche Partie derselben Bedenkzeit (aktiv gesucht in den letzten 30 s)

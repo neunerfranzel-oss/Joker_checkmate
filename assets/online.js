@@ -36,6 +36,12 @@
     let lobbyTab = 'ranking';
     let progressTimer = null;
     let busy = false;
+    let premoves = [];              // Vorzüge { from, to }
+    let pmSelected = null;
+    let pmTargets = [];
+    let resultFor = null;           // Partie-ID, für die das Ergebnisfenster gezeigt wurde
+    let profileReturn = 'lobby';
+    let lastTc = 'blitz';
 
     /* ------------------------------------------------------------------ Hilfen */
     function setStatus(key, vars, tone) {
@@ -78,7 +84,7 @@
 
     function show(next) {
         screen = next;
-        ['notconfigured', 'login', 'name', 'lobby', 'game'].forEach(s => {
+        ['notconfigured', 'login', 'name', 'lobby', 'game', 'profile'].forEach(s => {
             const el = $('on-' + s);
             if (el) el.classList.toggle('hidden', !(s === next || (s === 'lobby' && (next === 'searching' || next === 'invite'))));
         });
@@ -89,13 +95,21 @@
     }
 
     /* ------------------------------------------------------------------ Start */
+    function ensureClient() {
+        if (!configured) return null;
+        if (!sb) {
+            sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+                auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+            });
+        }
+        return sb;
+    }
+
     async function init() {
         if (started) return;
         started = true;
         if (!configured) { show('notconfigured'); return; }
-        sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
-        });
+        ensureClient();
         try { pendingInvite = pendingInvite || sessionStorage.getItem('jc_invite'); } catch (e) { /* ignorieren */ }
         const { data } = await sb.auth.getSession();
         session = data.session;
@@ -129,6 +143,21 @@
         if (data && data.length) { await enterGame(data[0]); return; }
         show('lobby');
         loadLobbyLists();
+    }
+
+    function banOf(p) {
+        if (!p) return null;
+        if (p.ban_permanent) return { permanent: true };
+        if (p.banned_until && Date.parse(p.banned_until) > Date.now()) return { until: p.banned_until };
+        return null;
+    }
+
+    function fmtDate(iso) {
+        return new Date(iso).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function banText(ban) {
+        return ban.permanent ? t('on.banPermanent') : t('on.banUntil', { date: fmtDate(ban.until) });
     }
 
     /* ------------------------------------------------------------------ Login & Konto */
@@ -195,8 +224,10 @@
     async function seek(tc) {
         if (busy) return;
         busy = true;
+        lastTc = tc;
         const res = await api('seek', { tc });
         busy = false;
+        if (res.error === 'banned') { setStatus('on.bannedShort', { text: () => banText(res.ban) }, 'bad'); return; }
         if (res.error || !res.game) { setStatus('on.errGeneric', null, 'bad'); return; }
         setStatus('');
         if (res.game.status === 'active') { await enterGame(res.game); return; }
@@ -218,6 +249,7 @@
 
     async function invite(tc) {
         const res = await api('challenge', { tc });
+        if (res.error === 'banned') { setStatus('on.bannedShort', { text: () => banText(res.ban) }, 'bad'); return; }
         if (res.error || !res.game) { setStatus('on.errGeneric', null, 'bad'); return; }
         game = res.game;
         const link = location.origin + location.pathname + '#online/' + game.id;
@@ -236,6 +268,7 @@
     async function joinInvite(id) {
         if (!/^[0-9a-f-]{36}$/i.test(id)) { show('lobby'); return; }
         const res = await api('join', { game: id });
+        if (res.error === 'banned') { setStatus('on.bannedShort', { text: () => banText(res.ban) }, 'bad'); await resumeRunning(); return; }
         if (res.error) {
             const key = res.error === 'own_game' ? 'on.inviteOwn' : res.error === 'not_waiting' ? 'on.inviteGone' : 'on.inviteGone';
             if (res.error === 'own_game') {
@@ -284,6 +317,9 @@
         if (wasActive && row.status === 'finished') { window.JC.playTone('done'); await loadNames([row.white, row.black]); }
         timeoutSent = false;
         renderGame();
+        maybeShowResult();
+        if (row.status === 'active' && row.fen.split(' ')[1] === myColor()) runPremove();
+        if (row.status !== 'active') clearPremoves(false);
     }
 
     function onChat(msg) {
@@ -295,6 +331,11 @@
 
     async function enterGame(row) {
         game = row;
+        lastTc = row.tc;
+        resultFor = row.status === 'finished' ? row.id : null;
+        premoves = [];
+        pmSelected = null;
+        pmTargets = [];
         selected = null;
         promo = null;
         timeoutSent = false;
@@ -336,6 +377,7 @@
             setStatus(res.error === 'not_your_turn' ? 'on.notYourTurn' : 'on.errMove', null, 'bad');
         }
         renderGame();
+        maybeShowResult();
     }
 
     async function gameAction(action) {
@@ -343,8 +385,9 @@
         if (action === 'resign' && !window.confirm(t('on.resignConfirm'))) return;
         const res = await api(action, { game: game.id });
         if (res.game) game = res.game;
-        if (res.error && res.error !== 'conflict') setStatus('on.errGeneric', null, 'bad');
+        if (res.error && res.error !== 'conflict' && res.error !== 'not_flagged') setStatus('on.errGeneric', null, 'bad');
         renderGame();
+        maybeShowResult();
     }
 
     async function sendChat(code) {
@@ -361,6 +404,235 @@
         await loadProfile();
         show('lobby');
         loadLobbyLists();
+    }
+
+    /* ------------------------------------------------------------------ Ergebnisfenster */
+    async function maybeShowResult() {
+        if (!game || game.status !== 'finished' || screen !== 'game') return;
+        const mine = myColor();
+        if (!mine) return;
+        const rated = game.result !== '*';
+        const diff = mine === 'w' ? game.white_diff : game.black_diff;
+        if (resultFor === game.id && !(rated && typeof diff === 'number' && pendingDiff)) return;
+        const first = resultFor !== game.id;
+        resultFor = game.id;
+        const score = game.result === '*' ? null : game.result === '1/2-1/2' ? 0.5 :
+            ((game.result === '1-0') === (mine === 'w') ? 1 : 0);
+        const oppId = mine === 'w' ? game.black : game.white;
+        if (typeof diff === 'number') await loadProfile();
+        pendingDiff = rated && typeof diff !== 'number';
+        const after = profile ? profile.elo : null;
+        window.JC.showResult({
+            score, reason: game.reason === 'abort' ? null : game.reason,
+            opponent: names[oppId] ? names[oppId].username : t('on.deletedPlayer'),
+            before: rated && typeof diff === 'number' && after !== null ? after - diff : null,
+            after: rated && typeof diff === 'number' ? after : null,
+            pending: pendingDiff,
+            onNew: () => { window.JC.hideResult(); backToLobby().then(() => seek(lastTc)); }
+        });
+        if (first && pendingDiff) setTimeout(() => refetchForDiff(game.id), 2500);
+    }
+    let pendingDiff = false;
+
+    async function refetchForDiff(id) {
+        if (!game || game.id !== id || !pendingDiff) return;
+        const { data } = await sb.from('games').select('*').eq('id', id).maybeSingle();
+        if (data && game && game.id === id) { game = data; maybeShowResult(); }
+    }
+
+    /* ------------------------------------------------------------------ Vorzüge (Premoves) */
+    const premoveOn = () => window.JC.premovesEnabled() && game && game.status === 'active' &&
+        myColor() && game.fen.split(' ')[1] !== myColor();
+
+    function pmBoard() {
+        return window.JokerPremove.applyAll(localChess().board(), premoves);
+    }
+
+    function pmClick(sq) {
+        const mine = myColor();
+        if (pmSelected && pmTargets.includes(sq)) {
+            premoves.push({ from: pmSelected, to: sq });
+            pmSelected = null;
+            pmTargets = [];
+            window.JC.playTone('move');
+            renderBoard();
+            return;
+        }
+        const board = pmBoard();
+        const p = board[8 - parseInt(sq[1], 10)]['abcdefgh'.indexOf(sq[0])];
+        if (p && p.color === mine && pmSelected !== sq) {
+            pmSelected = sq;
+            pmTargets = window.JokerPremove.targets(board, sq, mine);
+            renderBoard();
+            return;
+        }
+        if (pmSelected) { pmSelected = null; pmTargets = []; renderBoard(); return; }
+        clearPremoves(true);
+    }
+
+    function clearPremoves(redraw) {
+        if (!premoves.length && !pmSelected) return;
+        premoves = [];
+        pmSelected = null;
+        pmTargets = [];
+        if (redraw !== false) renderBoard();
+    }
+
+    function runPremove() {
+        pmSelected = null;
+        pmTargets = [];
+        if (!premoves.length) return;
+        const pm = premoves.shift();
+        const c = localChess();
+        const legal = c.moves({ verbose: true }).find(m => m.from === pm.from && m.to === pm.to);
+        if (!legal) { premoves = []; renderBoard(); return; }
+        sendMove(pm.from, pm.to, legal.promotion ? 'q' : undefined);
+    }
+
+    /* ------------------------------------------------------------------ Profile & Spielverlauf */
+    let profileShown = null;     // { profile, games }
+
+    async function openProfile(id) {
+        if (!ensureClient() || !id) return;
+        if (screen !== 'profile') profileReturn = screen === 'game' ? 'game' : (session ? 'lobby' : 'login');
+        const { data: p } = await sb.from('profiles').select('id, username, elo, games, wins, draws, losses, created_at, banned_until, ban_permanent').eq('id', id).maybeSingle();
+        if (!p) { setStatus('on.errGeneric', null, 'bad'); return; }
+        const { data: games } = await sb.from('games')
+            .select('id, tc, white, black, result, reason, white_elo, black_elo, white_diff, black_diff, created_at, moves')
+            .eq('status', 'finished').in('result', ['1-0', '0-1', '1/2-1/2'])
+            .or(`white.eq.${id},black.eq.${id}`).order('created_at', { ascending: false }).limit(30);
+        await loadNames((games || []).flatMap(g => [g.white, g.black]));
+        profileShown = { profile: p, games: games || [] };
+        if (window.JC.showView && document.getElementById('view-online').classList.contains('hidden')) window.JC.showView('online');
+        show('profile');
+        renderProfile();
+        window.scrollTo({ top: 0 });
+    }
+
+    function closeProfile() {
+        profileShown = null;
+        show(profileReturn === 'game' && game ? 'game' : profileReturn);
+        if (screen === 'lobby') loadLobbyLists();
+    }
+
+    function nameButton(id, label) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'text-white font-semibold hover:text-accent hover:underline truncate text-left';
+        b.textContent = label;
+        b.onclick = e => { e.preventDefault(); e.stopPropagation(); openProfile(id); };
+        return b;
+    }
+
+    function gameListItem(g, viewer) {
+        const side = g.white === viewer ? 'w' : 'b';
+        const oppId = side === 'w' ? g.black : g.white;
+        const won = (g.result === '1-0' && side === 'w') || (g.result === '0-1' && side === 'b');
+        const lost = (g.result === '1-0' && side === 'b') || (g.result === '0-1' && side === 'w');
+        const diff = side === 'w' ? g.white_diff : g.black_diff;
+        const det = document.createElement('details');
+        det.className = 'rounded bg-ui-800/60 px-3 py-2';
+        const sum = document.createElement('summary');
+        sum.className = 'cursor-pointer text-sm flex flex-wrap items-center gap-x-3 gap-y-1';
+        const res = document.createElement('span');
+        res.textContent = won ? t('on.won') : lost ? t('on.lost') : t('on.draw');
+        res.className = 'font-bold ' + (won ? 'text-emerald-300' : lost ? 'text-rose-300' : 'text-zinc-300');
+        const vs = document.createElement('span');
+        vs.className = 'text-zinc-400';
+        vs.textContent = t('on.vsShort');
+        const meta = document.createElement('span');
+        meta.className = 'text-xs text-zinc-400';
+        meta.textContent = `${t('tc.' + g.tc)} · ${new Date(g.created_at).toLocaleDateString(document.documentElement.lang || undefined)} · ${t('on.reason.' + g.reason)}`;
+        const d = document.createElement('span');
+        d.className = 'text-xs font-mono ' + (diff > 0 ? 'text-emerald-300' : diff < 0 ? 'text-rose-300' : 'text-zinc-400');
+        d.textContent = typeof diff === 'number' ? `${diff >= 0 ? '+' : ''}${diff}` : '';
+        sum.append(res, vs, oppId ? nameButton(oppId, names[oppId] ? names[oppId].username : '…') : document.createTextNode(t('on.deletedPlayer')), meta, d);
+        const body = document.createElement('p');
+        body.className = 'mt-2 font-mono text-xs text-zinc-300 leading-relaxed';
+        const c = new Chess();
+        const sans = [];
+        for (const u of g.moves ? g.moves.split(' ') : []) {
+            const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+            if (m) sans.push(window.JC.toDeSan(m.san));
+        }
+        body.textContent = sans.map((x, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '') + x).join(' ') || t('pr.noMoves');
+        det.append(sum, body);
+        return det;
+    }
+
+    function renderProfile() {
+        if (!profileShown) return;
+        const { profile: p, games } = profileShown;
+        $('on-pr-name').textContent = p.username;
+        $('on-pr-elo').textContent = t('on.elo', { elo: p.elo });
+        $('on-pr-stats').textContent = t('on.statsLong', { g: p.games, w: p.wins, d: p.draws, l: p.losses });
+        $('on-pr-since').textContent = t('on.memberSince', { date: fmtDate(p.created_at) });
+        const ban = banOf(p);
+        $('on-pr-ban').classList.toggle('hidden', !ban);
+        if (ban) $('on-pr-ban').textContent = t('on.profileBanned', { text: banText(ban) });
+        $('on-pr-mine').classList.toggle('hidden', !(me() && me() === p.id));
+        // Elo-Verlauf aus den Partien (älteste zuerst)
+        const pts = games.slice().reverse().map(g => {
+            const w = g.white === p.id;
+            const before = w ? g.white_elo : g.black_elo;
+            const diff = w ? g.white_diff : g.black_diff;
+            return typeof before === 'number' && typeof diff === 'number' ? before + diff : null;
+        }).filter(v => v !== null);
+        const svg = $('on-pr-chart');
+        if (pts.length < 2) {
+            svg.innerHTML = '';
+            $('on-pr-chart-empty').classList.remove('hidden');
+        } else {
+            $('on-pr-chart-empty').classList.add('hidden');
+            const min = Math.min(...pts);
+            const max = Math.max(...pts);
+            const span = Math.max(1, max - min);
+            const xy = pts.map((v, i) => `${(i / (pts.length - 1)) * 300},${70 - ((v - min) / span) * 60}`).join(' ');
+            svg.innerHTML = `<polyline points="${xy}" fill="none" stroke="rgb(var(--c-accent))" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+                `<text x="0" y="78" font-size="9" fill="#a1a1aa">${min}</text><text x="300" y="9" font-size="9" fill="#a1a1aa" text-anchor="end">${max}</text>`;
+        }
+        const list = $('on-pr-games');
+        list.innerHTML = '';
+        if (!games.length) { list.textContent = t('on.noGames'); return; }
+        games.forEach(g => list.appendChild(gameListItem(g, p.id)));
+    }
+
+    /** Startseite: App-Rangliste (Joker_checkmate-Spieler nach Elo). */
+    async function renderStartLeaderboard() {
+        const box = $('start-app-ranking');
+        if (!box) return;
+        if (!ensureClient()) {
+            box.innerHTML = '';
+            const p = document.createElement('p');
+            p.className = 'text-sm text-zinc-400';
+            p.textContent = t('lb.notReady');
+            box.appendChild(p);
+            return;
+        }
+        const { data } = await sb.from('leaderboard').select('*').limit(10);
+        fillRanking(box, data);
+    }
+
+    function fillRanking(target, data) {
+        target.innerHTML = '';
+        if (!data || !data.length) { target.textContent = t('on.noRanking'); return; }
+        data.forEach((p, i) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-3 px-3 py-1.5 rounded ' + (p.id === me() ? 'bg-accent/15' : i % 2 ? '' : 'bg-ui-800/60');
+            const rank = document.createElement('span');
+            rank.className = 'w-7 text-right font-mono ' + (i < 3 ? 'text-accent font-bold' : 'text-zinc-500');
+            rank.textContent = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1);
+            const name = nameButton(p.id, p.username);
+            name.classList.add('flex-1');
+            const st = document.createElement('span');
+            st.className = 'text-xs text-zinc-400 hidden sm:inline';
+            st.textContent = t('on.stats', { w: p.wins, d: p.draws, l: p.losses });
+            const elo = document.createElement('span');
+            elo.className = 'w-12 text-right font-mono text-accent font-bold';
+            elo.textContent = String(p.elo);
+            row.append(rank, name, st, elo);
+            target.appendChild(row);
+        });
     }
 
     /* ------------------------------------------------------------------ Uhr */
@@ -406,12 +678,19 @@
     /* ------------------------------------------------------------------ Darstellung */
     function render() {
         if (!$('view-online')) return;
+        const ban = banOf(profile);
+        const banner = $('on-ban');
+        if (banner) {
+            banner.classList.toggle('hidden', !ban);
+            if (ban) banner.textContent = t('on.bannedLong', { text: banText(ban) });
+        }
         if (profile) {
             $('on-me-name').textContent = profile.username;
             $('on-me-elo').textContent = t('on.elo', { elo: profile.elo });
             $('on-me-stats').textContent = t('on.stats', { w: profile.wins, d: profile.draws, l: profile.losses });
         }
         if (screen === 'game') renderGame();
+        if (screen === 'profile' && profileShown) renderProfile();
         if (screen === 'lobby' || screen === 'searching' || screen === 'invite') renderLobbyTabs();
     }
 
@@ -420,7 +699,9 @@
         const mine = myColor() || 'w';
         const oppId = mine === 'w' ? game.black : game.white;
         const opp = names[oppId];
-        $('on-opp-name').textContent = opp ? opp.username : t('on.deletedPlayer');
+        const oppBox = $('on-opp-name');
+        oppBox.innerHTML = '';
+        oppBox.appendChild(opp ? nameButton(oppId, opp.username) : document.createTextNode(t('on.deletedPlayer')));
         $('on-opp-elo').textContent = opp ? `(${opp.elo})` : '';
         $('on-my-name').textContent = profile ? profile.username : '';
         $('on-my-elo').textContent = profile ? `(${profile.elo})` : '';
@@ -507,22 +788,24 @@
         const c = localChess();
         const mine = myColor() || 'w';
         const myTurn = game.status === 'active' && c.turn() === mine;
+        const pmMode = premoveOn();
         const hist = c.history({ verbose: true });
         const last = hist[hist.length - 1];
-        const targets = selected ? c.moves({ square: selected, verbose: true }) : [];
+        const targets = selected ? c.moves({ square: selected, verbose: true }) : pmTargets.map(to => ({ to }));
         const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
         const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
         const dr = mine === 'w' ? ranks : [...ranks].reverse();
         const df = mine === 'w' ? files : [...files].reverse();
-        const board = c.board();
+        const board = premoves.length ? window.JokerPremove.applyAll(c.board(), premoves) : c.board();
         dr.forEach((r, ri) => df.forEach((f, fi) => {
             const sq = f + r;
             const row = 8 - parseInt(r, 10);
             const col = files.indexOf(f);
             const cell = document.createElement('div');
             cell.className = `sq ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
-            if (selected === sq) cell.classList.add('selected');
+            if (selected === sq || pmSelected === sq) cell.classList.add('selected');
             if (last && (last.from === sq || last.to === sq)) cell.classList.add('last-move');
+            if (premoves.some(pm => pm.from === sq || pm.to === sq)) cell.classList.add('premove');
             const p = board[row][col];
             if (p && p.type === 'k' && p.color === c.turn() && c.in_check()) cell.classList.add('in-check');
             if (fi === 0) { const l = document.createElement('span'); l.className = 'coord-rank'; l.textContent = r; cell.appendChild(l); }
@@ -536,8 +819,13 @@
                 const el = document.createElement('div');
                 el.className = `piece-img piece-${p.color}`;
                 el.innerHTML = window.JC.pieceSvg(p.color, p.type);
-                el.draggable = myTurn && p.color === mine;
+                el.draggable = (myTurn || pmMode) && p.color === mine;
                 el.addEventListener('dragstart', e => {
+                    if (premoveOn() && p.color === mine) {
+                        e.dataTransfer.setData('text/plain', sq);
+                        setTimeout(() => { pmSelected = null; pmClick(sq); }, 0);
+                        return;
+                    }
                     if (!myTurn || p.color !== mine) { e.preventDefault(); return; }
                     e.dataTransfer.setData('text/plain', sq);
                     setTimeout(() => { selected = sq; renderBoard(); }, 0);
@@ -548,9 +836,11 @@
             cell.addEventListener('drop', e => {
                 e.preventDefault();
                 const from = e.dataTransfer.getData('text/plain');
+                if (from && from !== sq && premoveOn()) { pmClick(sq); return; }
                 if (from && from !== sq) attempt(c, from, sq);
             });
             cell.addEventListener('click', () => {
+                if (premoveOn()) { pmClick(sq); return; }
                 if (!myTurn) return;
                 if (selected && selected !== sq) {
                     const q = c.get(sq);
@@ -611,27 +901,8 @@
 
     async function loadRanking() {
         if (!sb) return;
-        const box = $('on-ranking-list');
-        const box2 = $('on-ranking-list-public');
-        const { data } = await sb.from('profiles').select('id, username, elo, games, wins, draws, losses')
-            .gt('games', 0).order('elo', { ascending: false }).limit(50);
-        [box, box2].forEach(target => {
-            if (!target) return;
-            target.innerHTML = '';
-            if (!data || !data.length) { target.textContent = t('on.noRanking'); return; }
-            data.forEach((p, i) => {
-                const row = document.createElement('div');
-                row.className = 'flex items-center gap-3 px-3 py-1.5 rounded ' + (p.id === me() ? 'bg-accent/15' : i % 2 ? '' : 'bg-ui-800/60');
-                row.innerHTML = '<span class="w-7 text-right text-zinc-500 font-mono"></span><span class="flex-1 text-white font-semibold truncate"></span>' +
-                    '<span class="text-xs text-zinc-400"></span><span class="w-12 text-right font-mono text-accent font-bold"></span>';
-                const s = row.querySelectorAll('span');
-                s[0].textContent = String(i + 1);
-                s[1].textContent = p.username;
-                s[2].textContent = t('on.stats', { w: p.wins, d: p.draws, l: p.losses });
-                s[3].textContent = String(p.elo);
-                target.appendChild(row);
-            });
-        });
+        const { data } = await sb.from('leaderboard').select('*').limit(50);
+        [$('on-ranking-list'), $('on-ranking-list-public')].forEach(target => { if (target) fillRanking(target, data); });
     }
 
     async function loadArchive() {
@@ -643,36 +914,12 @@
         box.innerHTML = '';
         if (!data || !data.length) { box.textContent = t('on.noGames'); return; }
         await loadNames(data.flatMap(g => [g.white, g.black]));
-        data.forEach(g => {
-            const mine = g.white === me() ? 'w' : 'b';
-            const oppId = mine === 'w' ? g.black : g.white;
-            const won = (g.result === '1-0' && mine === 'w') || (g.result === '0-1' && mine === 'b');
-            const lost = (g.result === '1-0' && mine === 'b') || (g.result === '0-1' && mine === 'w');
-            const diff = mine === 'w' ? g.white_diff : g.black_diff;
-            const det = document.createElement('details');
-            det.className = 'rounded bg-ui-800/60 px-3 py-2';
-            const sum = document.createElement('summary');
-            sum.className = 'cursor-pointer text-sm flex flex-wrap items-center gap-x-3';
-            sum.innerHTML = '<span class="font-bold"></span><span class="text-white"></span><span class="text-xs text-zinc-400"></span><span class="text-xs font-mono"></span>';
-            const s = sum.querySelectorAll('span');
-            s[0].textContent = won ? t('on.won') : lost ? t('on.lost') : t('on.draw');
-            s[0].className = 'font-bold ' + (won ? 'text-emerald-300' : lost ? 'text-rose-300' : 'text-zinc-300');
-            s[1].textContent = t('on.vs', { name: names[oppId] ? names[oppId].username : t('on.deletedPlayer') });
-            s[2].textContent = `${t('tc.' + g.tc)} · ${new Date(g.created_at).toLocaleDateString(document.documentElement.lang || undefined)} · ${t('on.reason.' + g.reason)}`;
-            s[3].textContent = typeof diff === 'number' ? `${diff >= 0 ? '+' : ''}${diff}` : '';
-            const body = document.createElement('p');
-            body.className = 'mt-2 font-mono text-xs text-zinc-300 leading-relaxed';
-            const c = new Chess();
-            const sans = [];
-            for (const u of g.moves ? g.moves.split(' ') : []) {
-                const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-                if (m) sans.push(window.JC.toDeSan(m.san));
-            }
-            body.textContent = sans.map((x, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '') + x).join(' ');
-            det.append(sum, body);
-            box.appendChild(det);
-        });
+        data.forEach(g => box.appendChild(gameListItem(g, me())));
     }
+
+    // Rechtsklick auf das Online-Brett löscht alle Vorzüge (wie chess.com)
+    const boardBox = $('on-board-box');
+    if (boardBox) boardBox.addEventListener('contextmenu', e => { e.preventDefault(); clearPremoves(true); });
 
     /* ------------------------------------------------------------------ Öffentliche Schnittstelle */
     window.JCOnline = {
@@ -694,6 +941,9 @@
         offerDraw: () => gameAction('offer_draw'),
         acceptDraw: () => gameAction('accept_draw'),
         declineDraw: () => gameAction('decline_draw'),
-        backToLobby, setLobbyTab, TCS
+        backToLobby, setLobbyTab, TCS,
+        openProfile, closeProfile, myProfile: () => me() && openProfile(me()),
+        renderStartLeaderboard,
+        clearPremoves: () => clearPremoves(true)
     };
 })();

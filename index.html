@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230d">
-    <link rel="stylesheet" href="assets/app.css?v=20261230d">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261230f">
+    <link rel="stylesheet" href="assets/app.css?v=20261230f">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -32,6 +32,20 @@
         </defs>
     </svg>
     <noscript><p class="p-4 text-center text-sm">Joker_checkmate.com benötigt JavaScript. · Joker_checkmate.com requires JavaScript.</p></noscript>
+
+    <!-- Ergebnisfenster (Partieende) – das Brett bleibt dahinter sichtbar -->
+    <div id="result-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <div class="bg-ui-900/95 border border-accent/60 rounded-xl w-full max-w-sm p-6 text-center shadow-2xl shadow-accent/20 space-y-2">
+            <div id="result-icon" class="text-5xl" aria-hidden="true">🏆</div>
+            <h2 id="result-title" class="text-2xl font-extrabold text-white"></h2>
+            <p id="result-reason" class="text-sm text-zinc-400"></p>
+            <div id="result-elo" class="py-2"></div>
+            <div class="flex justify-center gap-2 pt-2">
+                <button type="button" id="result-new" onclick="resultNew()" class="px-4 py-2 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-sm font-bold" data-i18n="res.newGame">Neue Partie</button>
+                <button type="button" onclick="hideResult()" class="px-4 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-sm font-semibold" data-i18n="res.close">Brett ansehen</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Rechtliches: Datenschutz, Kontakt/Impressum, Lizenzen -->
     <div id="legal-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
@@ -143,6 +157,17 @@
             <div class="space-y-2">
                 <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" id="pieces-label" data-i18n="settings.pieces">Figuren</span>
                 <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="pieces-label" id="piece-options"></div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" data-i18n="settings.game">Spiel</span>
+                <label class="flex items-start gap-3 bg-ui-800 border border-zinc-700/60 rounded-md px-3 py-2.5 cursor-pointer">
+                    <input type="checkbox" id="premove-toggle" class="mt-0.5 w-4 h-4 accent-accent">
+                    <span>
+                        <span class="block text-sm font-semibold text-white" data-i18n="settings.premoves">Vorzüge (Premoves)</span>
+                        <span class="block text-xs text-zinc-400" data-i18n="settings.premovesHint">Während der Gegner überlegt, Züge vormerken.</span>
+                    </span>
+                </label>
             </div>
 
             <div class="flex justify-end pt-2 border-t border-zinc-700/70">
@@ -264,6 +289,7 @@
 
             <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-5 space-y-3">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400" data-i18n="start.quickTitle">Schnelle Partie gegen einen Bot</h2>
+                <p class="text-xs"><span class="my-elo px-2 py-0.5 rounded bg-accent/15 border border-accent/50 text-accent font-bold"></span> <span class="text-zinc-500" data-i18n="myEloNote">gegen Bots, Start 100</span></p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <label class="space-y-1">
                         <span class="block text-zinc-400" data-i18n="start.opponent">Gegner</span>
@@ -337,6 +363,19 @@
             </div>
         </div>
 
+        <!-- App-Rangliste (Joker_checkmate-Spieler) -->
+        <div id="app-rangliste" class="bg-ui-900 rounded-lg border border-accent/50 p-5 space-y-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400" data-i18n="lb.title">Joker_checkmate-Rangliste</h2>
+                    <p class="text-xs text-zinc-500" data-i18n="lb.intro">Die besten Spieler dieser App nach Elo.</p>
+                </div>
+                <button type="button" onclick="showView('online')" class="text-xs font-semibold text-accent hover:underline" data-i18n="lb.more">Ganze Rangliste & online spielen</button>
+            </div>
+            <div id="start-app-ranking" class="space-y-0.5 text-sm"></div>
+            <p class="text-xs"><span class="my-elo px-2 py-0.5 rounded bg-accent/15 border border-accent/50 text-accent font-bold"></span> <span class="text-zinc-500" data-i18n="myEloNote">gegen Bots · Start bei 100</span></p>
+        </div>
+
         <!-- Lernaufgaben -->
         <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-5 space-y-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -403,8 +442,10 @@
                         <div id="on-me-name" class="text-xl font-extrabold text-white"></div>
                         <div class="text-sm"><span id="on-me-elo" class="text-accent font-bold"></span> · <span id="on-me-stats" class="text-zinc-400"></span></div>
                     </div>
+                    <button type="button" onclick="JCOnline.myProfile()" class="px-3 py-1.5 rounded-md bg-ui-700 hover:bg-ui-600 text-xs text-white font-semibold" data-i18n="on.myProfile">Mein Profil</button>
                     <button type="button" onclick="JCOnline.logout()" class="px-3 py-1.5 rounded-md bg-ui-800 hover:bg-ui-700 border border-zinc-700/60 text-xs text-zinc-300" data-i18n="on.logout">Abmelden</button>
                 </div>
+                <div id="on-ban" class="hidden rounded-lg border border-rose-500/60 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"></div>
                 <div class="bg-ui-900 rounded-lg border border-accent/50 p-5 space-y-4">
                     <div id="on-seek-buttons" class="space-y-4">
                         <div>
@@ -448,6 +489,31 @@
                 </div>
                 <div id="on-ranking"><div id="on-ranking-list" class="space-y-0.5 text-sm max-h-[28rem] overflow-y-auto"></div></div>
                 <div id="on-archive" class="hidden"><div id="on-archive-list" class="space-y-1.5 text-sm max-h-[28rem] overflow-y-auto"></div></div>
+            </div>
+        </div>
+
+        <div id="on-profile" class="hidden space-y-4">
+            <button type="button" onclick="JCOnline.closeProfile()" class="text-xs text-zinc-400 hover:text-white" data-i18n="on.profileBack">← Zurück</button>
+            <div class="bg-ui-900 rounded-lg border border-accent/50 p-5 flex flex-wrap items-center gap-5">
+                <div class="w-16 h-16 rounded-full bg-accent/20 border border-accent/60 flex items-center justify-center text-3xl" aria-hidden="true">♞</div>
+                <div class="flex-1 min-w-[12rem] space-y-1">
+                    <h2 id="on-pr-name" class="text-2xl font-extrabold text-white"></h2>
+                    <div class="text-sm"><span id="on-pr-elo" class="text-accent font-bold"></span> · <span id="on-pr-stats" class="text-zinc-300"></span></div>
+                    <div id="on-pr-since" class="text-xs text-zinc-500"></div>
+                    <span id="on-pr-mine" class="hidden inline-block text-[11px] px-2 py-0.5 rounded-full bg-accent/15 border border-accent/50 text-accent" data-i18n="on.profileMine">Dein Profil</span>
+                </div>
+            </div>
+            <div id="on-pr-ban" class="hidden rounded-lg border border-rose-500/60 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4 items-start">
+                <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-4 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400" data-i18n="on.eloHistory">Elo-Verlauf</h3>
+                    <svg id="on-pr-chart" viewBox="-4 0 308 80" class="w-full h-24" role="img" aria-label="Elo"></svg>
+                    <p id="on-pr-chart-empty" class="hidden text-xs text-zinc-500" data-i18n="on.chartEmpty">Ab zwei gewerteten Partien gibt es hier einen Verlauf.</p>
+                </div>
+                <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-4 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400" data-i18n="on.history">Spielverlauf</h3>
+                    <div id="on-pr-games" class="space-y-1.5 text-sm"></div>
+                </div>
             </div>
         </div>
 
@@ -755,7 +821,7 @@
                         </div>
                         <p id="coach-level-hint" class="text-zinc-500 leading-relaxed"></p>
                         <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-zinc-700/60">
-                            <span id="engine-status" class="text-zinc-500">Engine</span>
+                            <span class="flex items-center gap-2"><span class="my-elo px-2 py-0.5 rounded bg-accent/15 border border-accent/50 text-accent font-bold"></span><span id="engine-status" class="text-zinc-500">Engine</span></span>
                             <button type="button" onclick="startNewBotGame()" class="px-3 py-1.5 rounded-md bg-ui-700 hover:bg-ui-600 text-zinc-200 font-semibold transition" data-i18n="pr.newBotGame">
                                 Neue Partie gegen Bot
                             </button>
@@ -875,17 +941,19 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230d"></script>
-<script src="assets/pieces.js?v=20261230d"></script>
-<script src="assets/i18n.js?v=20261230d"></script>
-<script src="assets/lessons.js?v=20261230d"></script>
-<script src="assets/lessons.i18n.js?v=20261230d"></script>
-<script src="assets/site-config.js?v=20261230d"></script>
-<script src="assets/legal.js?v=20261230d"></script>
-<script src="assets/puzzles.data.js?v=20261230d"></script>
-<script src="vendor/supabase/supabase.js?v=20261230d"></script>
-<script src="assets/online.js?v=20261230d"></script>
-<script src="assets/engine.js?v=20261230d"></script>
-<script src="assets/app.js?v=20261230d"></script>
+<script src="vendor/chess.js?v=20261230f"></script>
+<script src="assets/pieces.js?v=20261230f"></script>
+<script src="assets/i18n.js?v=20261230f"></script>
+<script src="assets/lessons.js?v=20261230f"></script>
+<script src="assets/lessons.i18n.js?v=20261230f"></script>
+<script src="assets/site-config.js?v=20261230f"></script>
+<script src="assets/legal.js?v=20261230f"></script>
+<script src="assets/puzzles.data.js?v=20261230f"></script>
+<script src="assets/elo.js?v=20261230f"></script>
+<script src="assets/premove.js?v=20261230f"></script>
+<script src="vendor/supabase/supabase.js?v=20261230f"></script>
+<script src="assets/online.js?v=20261230f"></script>
+<script src="assets/engine.js?v=20261230f"></script>
+<script src="assets/app.js?v=20261230f"></script>
 </body>
 </html>

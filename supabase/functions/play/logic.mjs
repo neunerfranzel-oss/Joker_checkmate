@@ -12,17 +12,46 @@
  */
 
 export const TIME_CONTROLS = { bullet: 60000, blitz: 180000, rapid: 600000 };
-export const START_ELO = 1200;
+export const START_ELO = 100;
 export const CHAT_CODES = 10;          // erlaubte Chat-Sätze 1 … 10 (keine freien Texte)
 
-/** Elo-Änderung. score = Ergebnis aus Sicht von A (1, 0.5, 0). K = 40 für neue Spieler, sonst 20. */
-export function eloUpdate(ra, rb, score, gamesA = 30, gamesB = 30) {
-    const expA = 1 / (1 + Math.pow(10, (rb - ra) / 400));
-    const kA = gamesA < 30 ? 40 : 20;
-    const kB = gamesB < 30 ? 40 : 20;
-    const da = Math.round(kA * (score - expA));
-    const db = Math.round(kB * ((1 - score) - (1 - expA)));
-    return [Math.max(100, ra + da), Math.max(100, rb + db)];
+/* Elo-Stufen – identisch mit assets/elo.js (tests/elo.test.js vergleicht beide). */
+function upsetPoints(diff) {
+    if (diff <= 9) return 10;
+    if (diff <= 30) return 50;
+    if (diff <= 100) return 60;
+    if (diff <= 300) return 70;
+    if (diff <= 600) return 80;
+    if (diff <= 1000) return 90;
+    return 100;
+}
+
+function favouritePoints(diff) {
+    if (diff <= 9) return 10;
+    if (diff <= 30) return 8;
+    if (diff <= 100) return 6;
+    if (diff <= 300) return 4;
+    if (diff <= 1000) return 2;
+    return 1;
+}
+
+/** Elo-Änderung [A, B] für A gegen B; score aus Sicht von A (1, 0.5, 0). */
+export function eloChange(ra, rb, score) {
+    const diff = Math.abs(ra - rb);
+    let delta;
+    if (score === 0.5) {
+        const p = diff <= 9 ? 0 : Math.round(upsetPoints(diff) / 4);
+        delta = ra < rb ? p : ra > rb ? -p : 0;
+    } else {
+        const aWins = score === 1;
+        const winner = aWins ? ra : rb;
+        const loser = aWins ? rb : ra;
+        const pts = winner < loser ? upsetPoints(diff) : favouritePoints(diff);
+        delta = aWins ? pts : -pts;
+    }
+    // Untergrenze 0: der Gewinner bekommt nur, was der Verlierer noch abgeben kann.
+    delta = delta > 0 ? Math.min(delta, rb) : Math.max(delta, -ra);
+    return [delta || 0, -delta || 0];
 }
 
 const colorOf = (game, userId) => (game.white === userId ? 'w' : game.black === userId ? 'b' : null);
@@ -86,9 +115,11 @@ export function applyMove(game, userId, uci, now, Chess) {
     if (!m) return { error: 'illegal' };
     const played = m.from + m.to + (m.promotion || '');
     const moves = game.moves ? `${game.moves} ${played}` : played;
+    const used = Math.max(0, game[color === 'w' ? 'white_ms' : 'black_ms'] - clocks[color]);
     const update = {
         fen: c.fen(),
         moves,
+        move_times: game.move_times ? `${game.move_times} ${Math.round(used)}` : String(Math.round(used)),
         ply: (game.ply || 0) + 1,
         white_ms: Math.max(0, clocks.w),
         black_ms: Math.max(0, clocks.b),
@@ -154,7 +185,9 @@ export function declineDraw(game, userId) {
 export function ratingChanges(result, white, black) {
     if (!['1-0', '0-1', '1/2-1/2'].includes(result)) return null;
     const score = result === '1-0' ? 1 : result === '0-1' ? 0 : 0.5;
-    const [nw, nb] = eloUpdate(white.elo, black.elo, score, white.games, black.games);
+    const [dw, db] = eloChange(white.elo, black.elo, score);
+    const nw = white.elo + dw;
+    const nb = black.elo + db;
     const stat = s => (s === 1 ? 'wins' : s === 0 ? 'losses' : 'draws');
     return {
         white: { elo: nw, games: white.games + 1, [stat(score)]: (white[stat(score)] || 0) + 1 },
@@ -169,4 +202,12 @@ export function validUsername(name) {
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(name)) return false;
     const low = name.toLowerCase();
     return !BLOCKED.some(w => low.includes(w));
+}
+
+/** Ist das Konto gesperrt? Gibt { until } oder { permanent } oder null zurück. */
+export function banStatus(profile, now) {
+    if (!profile) return null;
+    if (profile.ban_permanent) return { permanent: true };
+    if (profile.banned_until && Date.parse(profile.banned_until) > now) return { until: profile.banned_until };
+    return null;
 }

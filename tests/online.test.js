@@ -82,13 +82,16 @@ test('Aufgeben, Abbrechen und Remisangebote', async () => {
     assert.equal(L.offerDraw(offered, B).update.result, '1/2-1/2');
 });
 
-test('Elo: Sieger gewinnt, Verlierer verliert, Remis gleicht an', async () => {
+test('Elo-Stufen: Überraschung bringt viel, Favoritensieg wenig', async () => {
     const L = await load();
-    const [a, b] = L.eloUpdate(1200, 1200, 1, 0, 0);
-    assert.equal(a, 1220); assert.equal(b, 1180);
-    const [c, d] = L.eloUpdate(1500, 1300, 0.5, 50, 50);
-    assert.ok(c < 1500 && d > 1300);
-    const ch = L.ratingChanges('1-0', { elo: 1200, games: 0, wins: 0 }, { elo: 1200, games: 0, losses: 0 });
+    assert.deepEqual(L.eloChange(100, 100, 1), [10, -10]);
+    assert.deepEqual(L.eloChange(100, 120, 1), [50, -50]);      // 20 Elo weniger und gewonnen
+    assert.deepEqual(L.eloChange(120, 100, 1), [8, -8]);        // Favorit gewinnt
+    assert.deepEqual(L.eloChange(500, 1600, 1), [100, -100]);   // 1100 Unterschied
+    assert.deepEqual(L.eloChange(1600, 500, 0), [-100, 100]);
+    assert.deepEqual(L.eloChange(5, 100, 0), [-5, 5]);          // nie unter 0
+    const ch = L.ratingChanges('1-0', { elo: 100, games: 0, wins: 0 }, { elo: 100, games: 0, losses: 0 });
+    assert.equal(ch.white.elo, 110); assert.equal(ch.black.elo, 90);
     assert.equal(ch.white.wins, 1); assert.equal(ch.black.losses, 1);
     assert.equal(L.ratingChanges('*', {}, {}), null);
 });
@@ -160,5 +163,28 @@ test('Datenbank: Gegnersuche, Einladung, Zugriffsregeln (PGlite)', async () => {
     assert.equal(visible.rows.length, 0);
     const chatVisible = await asUser(third, 'select * from public.game_chat');
     assert.equal(chatVisible.rows.length, 0);
+
+    // Beendete Partien sind öffentlich (Profil-Spielverlauf), Chat und Berichte nicht
+    await db.query(`update public.games set status = 'finished', result = '1-0', reason = 'mate' where id = $1`, [g1]);
+    assert.equal((await asUser(third, 'select id from public.games where id = $1', [g1])).rows.length, 1);
+    await db.exec('set role anon;');
+    assert.equal((await db.query('select id from public.games where id = $1', [g1])).rows.length, 1);
+    await db.exec('reset role;');
+    assert.equal((await asUser(third, 'select * from public.cheat_reports')).rows.length, 0);
+
+    // Rangliste ohne gesperrte Konten
+    await db.query('update public.profiles set games = 3, elo = 500 where id = $1', [u1]);
+    await db.query(`update public.profiles set games = 3, elo = 900, banned_until = now() + interval '7 days' where id = $1`, [u2]);
+    const board = (await db.query('select id from public.leaderboard')).rows.map(r => r.id);
+    assert.deepEqual(board, [u1]);
     await db.close();
+});
+
+test('Zugzeiten werden für die Anti-Cheat-Prüfung mitgeschrieben; Sperrstatus', async () => {
+    const L = await load();
+    const r = L.applyMove(game({ move_times: '0 0' }), W, 'g1f3', 1000000 + 4200, Chess);
+    assert.equal(r.update.move_times, '0 0 4200');
+    assert.equal(L.banStatus({ ban_permanent: true }, 0).permanent, true);
+    assert.ok(L.banStatus({ banned_until: new Date(5000).toISOString() }, 1000).until);
+    assert.equal(L.banStatus({ banned_until: new Date(5000).toISOString() }, 9000), null);
 });

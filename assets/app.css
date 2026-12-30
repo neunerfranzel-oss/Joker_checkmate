@@ -490,3 +490,6 @@ html[data-bg="custom"] {
 
 /* Rechtstexte */
 #legal-body a { overflow-wrap: anywhere; }
+
+/* Vorzüge (Premoves): vorgemerkte Felder rot-violett wie bei chess.com hervorgehoben */
+.sq.premove { box-shadow: inset 0 0 0 999px rgba(225, 29, 72, 0.38); }

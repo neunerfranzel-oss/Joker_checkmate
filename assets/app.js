@@ -147,6 +147,9 @@
     }
 
     function clearPending() {
+        premoves = [];
+        pmSelected = null;
+        pmTargets = [];
         clearTimeout(pendingTimer);
         pendingTimer = null;
         gameToken++;
@@ -309,6 +312,7 @@
      * 4b. STARTSEITE & ANSICHTEN
      * ===================================================================== */
     let currentView = 'start';
+    let lastLeaderboardLoad = 0;
 
     /** Wechselt zwischen Startseite und Trainer (mit Browser-Verlauf über #start / #training). */
     const VIEW_HASH = { start: '#start', trainer: '#training', puzzles: '#aufgaben', online: '#online' };
@@ -410,6 +414,10 @@
         });
 
         renderStartPuzzles();
+        if (window.JCOnline && Date.now() - lastLeaderboardLoad > 15000) {
+            lastLeaderboardLoad = Date.now();
+            window.JCOnline.renderStartLeaderboard();
+        }
 
         const sel = $('start-bot-elo');
         if (!sel.options.length && typeof BOT_ELOS !== 'undefined') {
@@ -1025,6 +1033,7 @@
         } else {
             updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
         }
+        runPremove();
     }
 
     /* ---------- Schachuhr: Bullet 1 min, Blitz 3 min, Rapid 10 min ---------- */
@@ -1099,6 +1108,7 @@
         }
         renderClocks();
         renderBoard();
+        if (isAiMode) finishBotGame(!winnerHasMaterial ? 0.5 : color === playerColor ? 0 : 1, 'timeout');
     }
 
     function fmtClock(ms) {
@@ -1127,6 +1137,173 @@
                 : active ? (low ? 'bg-rose-500/20 text-rose-200 border-rose-500/60' : 'bg-accent text-ui-900 border-accent')
                     : 'bg-ui-800 text-zinc-300 border-zinc-700/60');
         });
+    }
+
+    /* ---------- Vorzüge (Premoves) wie auf chess.com ---------- */
+    let premoves = [];        // vorgemerkte Züge { from, to }
+    let pmSelected = null;
+    let pmTargets = [];
+
+    /** Darf gerade vorgemerkt werden? (Bot-Partie, Gegner am Zug, Einstellung an) */
+    function premoveActive() {
+        return uiPremoves && isAiMode && !chess.game_over() && !(clock && clock.flagged) &&
+            chess.turn() !== playerColor && !coachPending;
+    }
+
+    const pmBoard = () => JokerPremove.applyAll(chess.board(), premoves);
+
+    function pmSelect(sq) {
+        const board = pmBoard();
+        const [r, c] = [8 - parseInt(sq[1], 10), 'abcdefgh'.indexOf(sq[0])];
+        const p = board[r][c];
+        if (!p || p.color !== playerColor) { pmSelected = null; pmTargets = []; renderBoard(); return; }
+        pmSelected = sq;
+        pmTargets = JokerPremove.targets(board, sq, playerColor);
+        renderBoard();
+    }
+
+    function pmTarget(sq) {
+        if (pmSelected && pmTargets.includes(sq)) {
+            premoves.push({ from: pmSelected, to: sq });
+            pmSelected = null;
+            pmTargets = [];
+            playTone('move');
+            renderBoard();
+            return true;
+        }
+        return false;
+    }
+
+    function premoveClick(sq) {
+        if (pmTarget(sq)) return;
+        const board = pmBoard();
+        const p = board[8 - parseInt(sq[1], 10)]['abcdefgh'.indexOf(sq[0])];
+        if (p && p.color === playerColor && pmSelected !== sq) { pmSelect(sq); return; }
+        // Klick ins Leere: Auswahl bzw. alle Vorzüge löschen (wie chess.com)
+        if (pmSelected) { pmSelected = null; pmTargets = []; renderBoard(); return; }
+        clearPremoves();
+    }
+
+    function clearPremoves() {
+        if (!premoves.length && !pmSelected) return;
+        premoves = [];
+        pmSelected = null;
+        pmTargets = [];
+        renderBoard();
+    }
+
+    /** Sobald man am Zug ist: ersten Vorzug spielen, falls legal – sonst verfallen alle. */
+    function runPremove() {
+        pmSelected = null;
+        pmTargets = [];
+        if (!premoves.length) return;
+        if (chess.turn() !== playerColor || chess.game_over()) return;
+        const pm = premoves.shift();
+        const legal = chess.moves({ verbose: true }).find(m => m.from === pm.from && m.to === pm.to);
+        if (!legal) {
+            premoves = [];
+            renderBoard();
+            return;
+        }
+        setTimeout(() => tryMove(pm.from, pm.to, legal.promotion ? 'q' : null), 60);
+    }
+
+    /* ---------- Eigene Elo gegen Bots (Start 100, Stufen aus assets/elo.js) ---------- */
+    const MY_ELO_KEY = 'chess_n9_elo_v1';
+    const JOKER_RATING = 3200;   // Wertung von chess_joker für die Elo-Berechnung
+    let ratedGame = false;
+    let myElo = loadMyElo();
+
+    function loadMyElo() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(MY_ELO_KEY) || 'null');
+            if (raw && Number.isInteger(raw.elo)) return { games: 0, wins: 0, draws: 0, losses: 0, ...raw };
+        } catch (e) { /* ignorieren */ }
+        return { elo: JokerElo.START_ELO, games: 0, wins: 0, draws: 0, losses: 0 };
+    }
+
+    function saveMyElo() {
+        try { localStorage.setItem(MY_ELO_KEY, JSON.stringify(myElo)); } catch (e) { /* ignorieren */ }
+        renderMyElo();
+        if (window.JCOnline) window.JCOnline.progressChanged();
+    }
+
+    function renderMyElo() {
+        document.querySelectorAll('.my-elo').forEach(el => { el.textContent = t('myElo', { elo: myElo.elo }); });
+    }
+
+    /** Partie gegen Bot beendet: Elo anpassen (falls gewertet) und Ergebnisfenster zeigen. */
+    function finishBotGame(score, reason) {
+        if (!isAiMode) return;
+        const before = myElo.elo;
+        let after = before;
+        const wasRated = ratedGame;
+        if (ratedGame) {
+            ratedGame = false;
+            const opp = isJoker() ? JOKER_RATING : botElo;
+            const [d] = JokerElo.change(myElo.elo, opp, score);
+            after = Math.max(0, myElo.elo + d);
+            myElo.elo = after;
+            myElo.games++;
+            if (score === 1) myElo.wins++; else if (score === 0) myElo.losses++; else myElo.draws++;
+            saveMyElo();
+        }
+        showResult({
+            score, reason,
+            opponent: botName(botElo),
+            before: wasRated ? before : null,
+            after: wasRated ? after : null,
+            onNew: () => startNewBotGame(clockTcForRematch)
+        });
+    }
+
+    let clockTcForRematch = null;
+    let resultState = null;
+
+    /** Ergebnisfenster (auch für Online-Partien über window.JC.showResult). Das Brett bleibt stehen. */
+    function showResult(r) {
+        resultState = r;
+        renderResult();
+        $('result-modal').classList.remove('hidden');
+        if (r.score === 1) playTone('done');
+    }
+
+    function renderResult() {
+        const r = resultState;
+        if (!r) return;
+        const title = r.score === 1 ? 'res.won' : r.score === 0 ? 'res.lost' : r.score === 0.5 ? 'res.drawn' : 'res.aborted';
+        $('result-icon').textContent = r.score === 1 ? '🏆' : r.score === 0 ? '♚' : '🤝';
+        $('result-title').textContent = t(title);
+        $('result-reason').textContent = [r.reason ? t('on.reason.' + r.reason) : '', r.opponent ? t('on.vs', { name: r.opponent }) : '']
+            .filter(Boolean).join(' · ');
+        const eloBox = $('result-elo');
+        if (r.pending) {
+            eloBox.textContent = t('res.eloPending');
+            eloBox.className = 'text-sm text-zinc-400';
+        } else if (r.before === null || r.before === undefined) {
+            eloBox.textContent = t('res.unrated');
+            eloBox.className = 'text-sm text-zinc-400';
+        } else {
+            const d = r.after - r.before;
+            eloBox.innerHTML = '<div class="text-4xl font-extrabold"></div><div class="text-sm text-zinc-300 mt-1"></div>';
+            eloBox.firstChild.textContent = `${d > 0 ? '+' : ''}${d} Elo`;
+            eloBox.firstChild.className = 'text-4xl font-extrabold ' + (d > 0 ? 'text-emerald-300' : d < 0 ? 'text-rose-300' : 'text-zinc-200');
+            eloBox.lastChild.textContent = t('res.elo', { before: r.before, after: r.after });
+            eloBox.className = 'py-2';
+        }
+        $('result-new').classList.toggle('hidden', !r.onNew);
+    }
+
+    function hideResult() {
+        resultState = null;
+        const m = $('result-modal');
+        if (m) m.classList.add('hidden');
+    }
+
+    function resultNew() {
+        const r = resultState;
+        hideResult();
+        if (r && r.onNew) r.onNew();
     }
 
     /** Spruch von chess_joker passend zum eigenen Zug. */
@@ -1293,6 +1470,8 @@
     function resetLessonBoard() {
         clearPending();
         clearClock();
+        ratedGame = false;
+        hideResult();
         isAiMode = false;
         offBook = false;
         playerColor = currentLesson.color;
@@ -1365,6 +1544,7 @@
     function startAiContinuation() {
         clearPending();
         clearClock();
+        ratedGame = false;
         isAiMode = true;
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
@@ -1384,6 +1564,8 @@
     function startNewBotGame(tc = null) {
         clearPending();
         clearClock();
+        hideResult();
+        ratedGame = true;
         chess.reset();
         isAiMode = true;
         offBook = false;
@@ -1395,6 +1577,7 @@
         clearUserAnnotations();
         setCardTab('practice');
         $('practice-complete-box').classList.add('hidden');
+        clockTcForRematch = TIME_CONTROLS[tc] ? tc : null;
         if (TIME_CONTROLS[tc]) startClock(tc);
         showBotUi();
         setMoveBadge('badge.newGame', 'info');
@@ -1421,7 +1604,7 @@
         const grid = $('chess-grid');
         grid.innerHTML = '';
 
-        const matrix = chess.board();
+        const matrix = premoves.length ? JokerPremove.applyAll(chess.board(), premoves) : chess.board();
         const hist = chess.history({ verbose: true });
         const last = hist.length ? hist[hist.length - 1] : null;
         const inCheck = chess.in_check();
@@ -1447,7 +1630,8 @@
                 cell.className = `sq ${light ? 'light' : 'dark'}`;
                 cell.dataset.square = sq;
 
-                if (selectedSquare === sq) cell.classList.add('selected');
+                if (selectedSquare === sq || pmSelected === sq) cell.classList.add('selected');
+                if (premoves.some(pm => pm.from === sq || pm.to === sq)) cell.classList.add('premove');
                 if (last && (last.from === sq || last.to === sq)) cell.classList.add('last-move');
 
                 const piece = matrix[row][col];
@@ -1467,7 +1651,8 @@
                 }
 
                 const legal = legalTargets.find(m => m.to === sq) ||
-                    (castleRookSquares.has(sq) ? { flags: '' } : null);
+                    (castleRookSquares.has(sq) ? { flags: '' } : null) ||
+                    (pmTargets.includes(sq) ? { flags: '' } : null);
                 if (legal) {
                     const marker = document.createElement('div');
                     marker.className = piece || legal.flags.includes('e') ? 'legal-ring' : 'legal-dot';
@@ -1480,6 +1665,11 @@
                     pEl.innerHTML = pieceSvg(piece.color, piece.type);
                     pEl.draggable = !drawMode;
                     pEl.addEventListener('dragstart', e => {
+                        if (!drawMode && premoveActive() && piece.color === playerColor) {
+                            e.dataTransfer.setData('text/plain', sq);
+                            setTimeout(() => { pmSelect(sq); }, 0);
+                            return;
+                        }
                         if (drawMode || !canPlayerMove(piece.color)) {
                             e.preventDefault();
                             return;
@@ -1496,6 +1686,7 @@
                 cell.addEventListener('drop', e => {
                     e.preventDefault();
                     const fromSq = e.dataTransfer.getData('text/plain');
+                    if (fromSq && fromSq !== sq && premoveActive()) { pmTarget(sq); return; }
                     const p = fromSq ? chess.get(fromSq) : null;
                     if (fromSq && fromSq !== sq && p && canPlayerMove(p.color)) tryMove(fromSq, castleTarget(fromSq, sq) || sq);
                 });
@@ -1664,6 +1855,11 @@
             if (e.target.closest('#promo-modal')) return;
             const sq = squareFromPoint(e.clientX, e.clientY);
             if (!sq) return;
+            if (e.button === 2 && (premoves.length || pmSelected)) {   // wie chess.com: Rechtsklick löscht Vorzüge
+                clearPremoves();
+                e.preventDefault();
+                return;
+            }
             if (e.button === 2 || (drawMode && e.button === 0)) {
                 annoStart = { sq, color: annoColorFromEvent(e) };
                 e.preventDefault();
@@ -1699,6 +1895,7 @@
     }
 
     function onSquareClick(sq) {
+        if (!drawMode && premoveActive()) { premoveClick(sq); return; }
         if (drawMode || !canPlayerMove()) return;
         if (selectedSquare && legalTargets.some(m => m.to === sq)) {
             tryMove(selectedSquare, sq);
@@ -1956,6 +2153,7 @@
 
     function undoLastMove() {
         if (clock) { updatePracticeText('fb.noUndoTimed'); return; }
+        if (ratedGame && chess.history().length) ratedGame = false;   // Zurücknehmen = ungewertet
         clearPending();
         hintMove = null;
         selectedSquare = null;
@@ -2151,6 +2349,12 @@
     function checkEnd() {
         if (!chess.game_over()) return false;
         stopClock();
+        if (isAiMode) {
+            const reason = chess.in_checkmate() ? 'mate' : chess.in_stalemate() ? 'stalemate'
+                : chess.in_threefold_repetition() ? 'repetition' : chess.insufficient_material() ? 'material' : 'fifty';
+            const score = chess.in_checkmate() ? (chess.turn() !== playerColor ? 1 : 0) : 0.5;
+            setTimeout(() => finishBotGame(score, reason), 350);   // kurz das Matt-Bild zeigen
+        }
         playTone('done');
         if (chess.in_checkmate()) {
             const winnerKey = chess.turn() === 'w' ? 'color.b' : 'color.w';
@@ -2339,6 +2543,7 @@
 
     /* ---------- Zwei-Klick-Lösung: YouTube erst nach Zustimmung laden ---------- */
     let uiYtConsent = false;
+    let uiPremoves = true;
 
     /** Zeigt vor dem ersten Laden einen Hinweis; erst nach Klick wird eine Verbindung zu YouTube aufgebaut. */
     function withYouTubeConsent(container, load) {
@@ -2515,15 +2720,22 @@
      * ===================================================================== */
     /** Schnittstelle für assets/online.js (Online-Partien und Fortschritt-Sync). */
     window.JC = {
-        t, pieceSvg, playTone, toDeSan, showView,
+        t, pieceSvg, playTone, toDeSan, showView, showResult, hideResult,
+        premovesEnabled: () => uiPremoves,
+        getMyElo: () => ({ ...myElo }),
         getProgress() {
-            return { learned: [...learnedSet], puzzles: { ...pzState.done } };
+            return { learned: [...learnedSet], puzzles: { ...pzState.done }, botElo: { ...myElo } };
         },
         mergeProgress(data) {
             if (!data || typeof data !== 'object') return;
             (Array.isArray(data.learned) ? data.learned : []).forEach(id => {
                 if (LESSONS.some(l => l.id === id)) learnedSet.add(id);
             });
+            if (data.botElo && Number.isInteger(data.botElo.elo) && (data.botElo.games || 0) > myElo.games) {
+                myElo = { ...myElo, ...data.botElo };   // Gerät mit mehr gespielten Partien gewinnt
+                try { localStorage.setItem(MY_ELO_KEY, JSON.stringify(myElo)); } catch (e) { /* ignorieren */ }
+                renderMyElo();
+            }
             Object.entries(data.puzzles || {}).forEach(([id, v]) => {
                 if ((v === 1 || v === 2) && v > (pzState.done[id] || 0)) pzState.done[id] = v;
             });
@@ -2545,7 +2757,7 @@
         showView, goToMode, continueLearning, startQuickGame,
         toggleDrawMode, clearAnnotations, openSettings, closeSettings,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
-        playJoker, puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
+        resultNew, hideResult, playJoker, puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
         openLegal, closeLegal, revokeYouTubeConsent, clearLocalData
     });
 
@@ -2602,13 +2814,15 @@
         uiBoard = BOARD_STYLES.includes(raw.board) ? raw.board : 'theme';
         uiPieces = PIECE_STYLES.includes(raw.pieces) ? raw.pieces : 'classic';
         uiYtConsent = raw.ytConsent === true;
+        uiPremoves = raw.premoves !== false;
     }
 
     function saveUiSettings() {
         try {
             localStorage.setItem(UI_KEY, JSON.stringify({
                 lang: I18N.getLanguage(), theme: uiTheme, bg: uiBg, bgColor: uiBgColor, board: uiBoard, pieces: uiPieces,
-                ytConsent: uiYtConsent
+                ytConsent: uiYtConsent,
+                premoves: uiPremoves
             }));
         } catch (e) { /* ignorieren */ }
     }
@@ -2644,6 +2858,8 @@
         renderLegal();
         if (pzStarted) renderPuzzleUi();
         if (window.JCOnline) window.JCOnline.refresh();
+        renderResult();
+        renderMyElo();
         setEngineStatus(engineStatusKey);
         $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
         $('move-badge').textContent = t(lastBadge.key);
@@ -2792,6 +3008,13 @@
             const pv = document.querySelector('#bg-options [data-value="custom"] .bg-preview');
             if (pv) pv.style.background = BG_PREVIEW.custom();
         });
+        const pmToggle = $('premove-toggle');
+        pmToggle.checked = uiPremoves;
+        pmToggle.addEventListener('change', () => {
+            uiPremoves = pmToggle.checked;
+            saveUiSettings();
+            if (!uiPremoves) clearPremoves();
+        });
         applyTheme(uiTheme);
         buildStyleOptions();
         applyStaticI18n();
@@ -2854,6 +3077,7 @@
     } catch (e) { /* ignorieren */ }
     loadLesson(initialLesson, false);
     loadPuzzleState();
+    renderMyElo();
     const initialLegal = legalFromHash();
     showView(viewFromHash(), false);
     if (initialLegal) openLegal(initialLegal, false);
