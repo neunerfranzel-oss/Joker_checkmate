@@ -11,6 +11,7 @@
     "serve": "npx --yes http-server -c-1 -p 8080 ."
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "tailwindcss": "^3.4.17"
   }
 }

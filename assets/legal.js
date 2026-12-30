@@ -16,6 +16,7 @@
     const GITHUB_PRIVACY = 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement';
     const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
     const EDOEB = 'https://www.edoeb.admin.ch';
+    const SUPA = 'https://supabase.com/privacy';
 
     /** Betreiberblock – ohne ausgefüllte Angaben wird ehrlich auf das GitHub-Konto verwiesen. */
     function operatorBlock(cfg, L) {
@@ -40,7 +41,7 @@
             operatorBlock(cfg, de),
             h('2. Das Wichtigste in Kürze'),
             ul([
-                'Kein Benutzerkonto, keine Registrierung, keine Formulare.',
+                'Ein Konto ist freiwillig und nur für den Online-Modus nötig (Anmeldung mit Google).',
                 'Keine Cookies, kein Tracking, keine Analyse- oder Werbedienste, keine externen Schriften.',
                 'Die Schach-Engine (Stockfish) läuft vollständig in deinem Browser – deine Züge werden nirgends hin übertragen.',
                 'YouTube-Videos werden erst geladen, nachdem du ausdrücklich zugestimmt hast.'
@@ -51,11 +52,20 @@
             p('Damit die App funktioniert, speichert sie im <em>localStorage</em> deines Browsers: Sprache, Design, Brett- und Figurenwahl, gelernte Lektionen, Fortschritt bei den Lernaufgaben, zuletzt geöffnete Lektion, Bot- und Coach-Niveau sowie – falls gewählt – deine YouTube-Freigabe. Diese Daten verlassen dein Gerät nicht und sind für die von dir gewünschte Funktion erforderlich. Du kannst sie jederzeit unten mit „Lokale Daten löschen“ oder über die Browser-Einstellungen entfernen. Selbst gewählte Videodateien werden nur lokal abgespielt und nicht hochgeladen.'),
             h('5. YouTube-Videos'),
             p(`Für Erklärvideos (u. a. vom Kanal ChessPage1) wird der Player von YouTube eingebunden (Google Ireland Limited, Irland, bzw. Google LLC, USA). Der Player wird <strong>erst nach deiner Zustimmung</strong> geladen, und zwar über die Domain youtube-nocookie.com. Ab dann werden Daten wie deine IP-Adresse und Geräteinformationen an Google übermittelt, möglicherweise auch in die USA, und Google kann Cookies oder ähnliche Technologien einsetzen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit unten widerrufen. Details: ${link(GOOGLE_PRIVACY, 'Datenschutzerklärung von Google')}.`),
-            h('6. Externe Links'),
+            h('6. Online-Modus und Konto (freiwillig)'),
+            p(`Nur wenn du dich anmeldest, werden Daten auf einem Server gespeichert. Dafür nutzen wir Supabase (Supabase, Inc., USA) als Auftragsverarbeiter; die Datenbank liegt in der EU (Frankfurt). Die Anmeldung erfolgt über Google (Google Ireland Limited bzw. Google LLC): Dabei erhalten wir von Google deine E-Mail-Adresse, deinen Namen und dein Profilbild. Diese Angaben speichert Supabase für die Anmeldung; sie sind für andere nie sichtbar und werden nicht weiter verwendet.`),
+            ul([
+                'Öffentlich sichtbar (Rangliste): dein selbst gewählter Spielername, Elo-Wertung und Anzahl Siege/Remis/Niederlagen.',
+                'Für die beteiligten Spieler sichtbar: Partien (Züge, Bedenkzeit, Ergebnis) und die gesendeten Chat-Sätze (nur vorgegebene Sätze, kein freier Text).',
+                'Nur für dich: dein Lernfortschritt (Lektionen, Lernaufgaben), damit er auf allen Geräten gleich ist.',
+                'Technisch: Supabase speichert Zugriffsprotokolle (z. B. IP-Adresse) zur Sicherheit; im Browser wird die Anmeldung im localStorage gespeichert.'
+            ]),
+            p(`Rechtsgrundlage ist die Nutzung des von dir gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Die Daten bleiben gespeichert, bis du dein Konto löschst – mit „Konto löschen“ im Online-Bereich werden Profil, Chat-Sätze und Fortschritt sofort gelöscht; in den Partien deiner Gegner erscheinst du danach nur noch als „gelöschter Spieler“. Kinder und Jugendliche unter 16 Jahren dürfen ein Konto nur mit Zustimmung ihrer Eltern eröffnen. Details: ${link(SUPA, 'Datenschutzerklärung von Supabase')}, ${link(GOOGLE_PRIVACY, 'Datenschutzerklärung von Google')}.`),
+            h('7. Externe Links'),
             p('Links zu YouTube, GitHub, Wikimedia und anderen Seiten öffnen sich in einem neuen Tab. Erst mit dem Klick verlässt du diese Website; dort gelten die Datenschutzbestimmungen des jeweiligen Anbieters.'),
-            h('7. Deine Rechte'),
+            h('8. Deine Rechte'),
             p(`Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Bearbeitung, Widerspruch und Datenherausgabe sowie das Recht, eine Einwilligung zu widerrufen. Wende dich dafür an die oben genannte Kontaktstelle. Du kannst dich ausserdem bei einer Aufsichtsbehörde beschweren, in der Schweiz beim ${link(EDOEB, 'Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB)')}, in der EU bei der Behörde deines Wohnsitzlandes.`),
-            h('8. Änderungen'),
+            h('9. Änderungen'),
             p('Diese Erklärung wird angepasst, wenn sich die Website ändert. Es gilt die jeweils hier veröffentlichte Fassung.')
         ].join(''),
         imprint: cfg => [
@@ -99,7 +109,7 @@
             operatorBlock(cfg, en),
             h('2. In short'),
             ul([
-                'No user account, no registration, no forms.',
+                'An account is optional and only needed for online play (sign-in with Google).',
                 'No cookies, no tracking, no analytics or advertising services, no external fonts.',
                 'The chess engine (Stockfish) runs entirely in your browser – your moves are not sent anywhere.',
                 'YouTube videos are only loaded after you have explicitly agreed.'
@@ -110,11 +120,20 @@
             p('To work, the app stores the following in your browser\'s <em>localStorage</em>: language, design, board and piece choice, learned lessons, puzzle progress, last opened lesson, bot and coach level and – if chosen – your YouTube permission. This data never leaves your device and is required for the functions you use. You can remove it at any time with “Delete local data” below or in your browser settings. Video files you pick are only played locally and never uploaded.'),
             h('5. YouTube videos'),
             p(`For explanation videos (including from the ChessPage1 channel) the YouTube player is embedded (Google Ireland Limited, Ireland, or Google LLC, USA). The player is <strong>only loaded after your consent</strong>, via the youtube-nocookie.com domain. From then on, data such as your IP address and device information is sent to Google, possibly also to the USA, and Google may use cookies or similar technologies. The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time below. Details: ${link(GOOGLE_PRIVACY, 'Google Privacy Policy')}.`),
-            h('6. External links'),
+            h('6. Online mode and account (optional)'),
+            p(`Data is only stored on a server if you sign in. For this we use Supabase (Supabase, Inc., USA) as a processor; the database is located in the EU (Frankfurt). Sign-in works via Google (Google Ireland Limited or Google LLC): Google gives us your e-mail address, your name and your profile picture. Supabase stores these for sign-in; they are never visible to others and are not used for anything else.`),
+            ul([
+                'Publicly visible (leaderboard): your self-chosen player name, Elo rating and number of wins/draws/losses.',
+                'Visible to the players involved: games (moves, time control, result) and the chat phrases sent (preset phrases only, no free text).',
+                'Only for you: your learning progress (lessons, puzzles), so it is the same on all devices.',
+                'Technical: Supabase keeps access logs (e.g. IP address) for security; your browser stores the sign-in in localStorage.'
+            ]),
+            p(`The legal basis is the use of the account you asked for (Art. 6(1)(b) GDPR). The data is kept until you delete your account – “Delete account” in the online area deletes profile, chat phrases and progress immediately; in your opponents’ games you then only appear as “deleted player”. Children and teenagers under 16 may only open an account with their parents’ consent. Details: ${link(SUPA, 'Supabase Privacy Policy')}, ${link(GOOGLE_PRIVACY, 'Google Privacy Policy')}.`),
+            h('7. External links'),
             p('Links to YouTube, GitHub, Wikimedia and other sites open in a new tab. Only when you click do you leave this website; the privacy policy of that provider then applies.'),
-            h('7. Your rights'),
+            h('8. Your rights'),
             p(`You have the right to access, rectification, erasure, restriction of processing, objection and data portability, and the right to withdraw consent. Please use the contact above. You may also lodge a complaint with a supervisory authority – in Switzerland the ${link(EDOEB, 'Federal Data Protection and Information Commissioner (FDPIC)')}, in the EU the authority of your country of residence.`),
-            h('8. Changes'),
+            h('9. Changes'),
             p('This notice is updated when the website changes. The version published here applies.')
         ].join(''),
         imprint: cfg => [
@@ -158,7 +177,7 @@
             operatorBlock(cfg, da),
             h('2. Kort fortalt'),
             ul([
-                'Ingen brugerkonto, ingen registrering, ingen formularer.',
+                'En konto er frivillig og kun nødvendig for onlinespil (log ind med Google).',
                 'Ingen cookies, ingen sporing, ingen analyse- eller reklametjenester, ingen eksterne skrifttyper.',
                 'Skakmotoren (Stockfish) kører helt i din browser – dine træk sendes ingen steder hen.',
                 'YouTube-videoer indlæses først, når du udtrykkeligt har givet samtykke.'
@@ -169,11 +188,20 @@
             p('For at fungere gemmer appen følgende i din browsers <em>localStorage</em>: sprog, design, valg af bræt og brikker, lærte lektioner, fremskridt i opgaverne, senest åbnede lektion, bot- og træner-niveau samt – hvis valgt – din YouTube-tilladelse. Disse data forlader aldrig din enhed og er nødvendige for de funktioner, du bruger. Du kan til enhver tid slette dem med „Slet lokale data“ nedenfor eller i browserens indstillinger. Videofiler, du vælger, afspilles kun lokalt og uploades aldrig.'),
             h('5. YouTube-videoer'),
             p(`Til forklaringsvideoer (bl.a. fra kanalen ChessPage1) indlejres YouTube-afspilleren (Google Ireland Limited, Irland, eller Google LLC, USA). Afspilleren indlæses <strong>først efter dit samtykke</strong> via domænet youtube-nocookie.com. Derefter sendes data som din IP-adresse og enhedsoplysninger til Google, muligvis også til USA, og Google kan bruge cookies eller lignende teknologier. Retsgrundlaget er dit samtykke (art. 6, stk. 1, litra a, GDPR). Du kan til enhver tid trække det tilbage nedenfor. Detaljer: ${link(GOOGLE_PRIVACY, 'Googles privatlivspolitik')}.`),
-            h('6. Eksterne links'),
+            h('6. Online-tilstand og konto (frivillig)'),
+            p(`Kun hvis du logger ind, gemmes data på en server. Til det bruger vi Supabase (Supabase, Inc., USA) som databehandler; databasen ligger i EU (Frankfurt). Login sker via Google (Google Ireland Limited eller Google LLC): Google giver os din e-mailadresse, dit navn og dit profilbillede. Supabase gemmer dem til login; de er aldrig synlige for andre og bruges ikke til andet.`),
+            ul([
+                'Offentligt synligt (rangliste): dit selvvalgte spillernavn, Elo-rating og antal sejre/remis/nederlag.',
+                'Synligt for de involverede spillere: partier (træk, betænkningstid, resultat) og de sendte chatsætninger (kun faste sætninger, ingen fri tekst).',
+                'Kun for dig: dit læringsfremskridt (lektioner, opgaver), så det er ens på alle enheder.',
+                'Teknisk: Supabase gemmer adgangslogs (fx IP-adresse) af sikkerhedshensyn; browseren gemmer login i localStorage.'
+            ]),
+            p(`Retsgrundlaget er brugen af den konto, du har ønsket (art. 6, stk. 1, litra b, GDPR). Data gemmes, indtil du sletter din konto – „Slet konto“ i online-området sletter profil, chatsætninger og fremskridt med det samme; i dine modstanderes partier vises du derefter kun som „slettet spiller“. Børn og unge under 16 må kun oprette en konto med forældrenes samtykke. Detaljer: ${link(SUPA, 'Supabases privatlivspolitik')}, ${link(GOOGLE_PRIVACY, 'Googles privatlivspolitik')}.`),
+            h('7. Eksterne links'),
             p('Links til YouTube, GitHub, Wikimedia og andre sider åbnes i en ny fane. Først når du klikker, forlader du dette websted; derefter gælder den pågældende udbyders privatlivspolitik.'),
-            h('7. Dine rettigheder'),
+            h('8. Dine rettigheder'),
             p(`Du har ret til indsigt, berigtigelse, sletning, begrænsning af behandling, indsigelse og dataportabilitet samt ret til at trække et samtykke tilbage. Brug kontakten ovenfor. Du kan også klage til en tilsynsmyndighed – i Schweiz ${link(EDOEB, 'den føderale databeskyttelsesmyndighed (EDÖB)')}, i Danmark Datatilsynet eller myndigheden i dit bopælsland.`),
-            h('8. Ændringer'),
+            h('9. Ændringer'),
             p('Erklæringen opdateres, når websitet ændres. Den her offentliggjorte version gælder.')
         ].join(''),
         imprint: cfg => [
@@ -216,6 +244,7 @@
             row(L.rules, 'BSD-2-Clause', `${local('vendor/chess.js.LICENSE', 'chess.js.LICENSE')} · ${link('https://github.com/jhlywa/chess.js', 'jhlywa/chess.js')}`),
             row(L.pieces, 'BSD (GFDL/GPL)', `${local('vendor/LICENSE-cburnett-pieces.txt', 'LICENSE-cburnett-pieces.txt')} · ${link('https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces', 'Wikimedia Commons')}`),
             row(L.puzzles, 'CC0 1.0', `${local('assets/puzzles.data.js', 'puzzles.data.js')} · ${link('https://database.lichess.org/#puzzles', 'Lichess Puzzle DB')}`),
+            row('supabase-js (Online-Modus)', 'MIT', `${local('vendor/supabase/LICENSE', 'LICENSE')} · ${link('https://github.com/supabase/supabase-js', 'supabase/supabase-js')}`),
             row(L.css, 'MIT', link('https://tailwindcss.com', 'tailwindcss.com')),
             row(L.videos, L.videosLicense, `${L.videosSource} · ${link('https://www.youtube.com/@chesspage1real', 'ChessPage1')}`),
             '</tbody></table></div>',

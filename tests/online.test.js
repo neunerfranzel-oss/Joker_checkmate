@@ -1,0 +1,164 @@
+// Prüft die Server-Logik der Online-Partien (Züge, Uhr, Zeitüberschreitung, Elo, Remis, Namen)
+// und das Datenbankschema (Gegnersuche, Einladung, Zugriffsregeln) in einer echten Postgres-Instanz (PGlite).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Chess } = require('../vendor/chess.js');
+
+const load = () => import('../supabase/functions/play/logic.mjs');
+const W = 'u-white', B = 'u-black';
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const AFTER2 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+const game = (o = {}) => ({ id: 'g', status: 'active', white: W, black: B, fen: AFTER2, moves: 'e2e4 e7e5', ply: 2,
+    white_ms: 60000, black_ms: 60000, turn_started_at: new Date(1000000).toISOString(), ...o });
+
+test('legaler Zug wird ausgeführt, Uhr wird abgezogen', async () => {
+    const L = await load();
+    const r = L.applyMove(game(), W, 'g1f3', 1000000 + 5000, Chess);
+    assert.ok(r.update);
+    assert.equal(r.update.moves, 'e2e4 e7e5 g1f3');
+    assert.equal(r.update.ply, 3);
+    assert.equal(r.update.white_ms, 55000);
+    assert.equal(r.update.black_ms, 60000);
+    assert.match(r.update.fen, / b /);
+});
+
+test('illegale Züge, falscher Spieler und falsche Seite werden abgelehnt', async () => {
+    const L = await load();
+    assert.equal(L.applyMove(game(), W, 'e4e6', 1000100, Chess).error, 'illegal');
+    assert.equal(L.applyMove(game(), B, 'd7d5', 1000100, Chess).error, 'not_your_turn');
+    assert.equal(L.applyMove(game(), 'fremd', 'e2e4', 1000100, Chess).error, 'not_player');
+    assert.equal(L.applyMove(game(), W, 'xx', 1000100, Chess).error, 'bad_move');
+    assert.equal(L.applyMove(game({ status: 'finished' }), W, 'e2e4', 1000100, Chess).error, 'not_active');
+});
+
+test('Matt beendet die Partie (Narrenmatt)', async () => {
+    const L = await load();
+    let g = game({ fen: START, moves: '', ply: 0 });
+    let t = 1000000;
+    for (const [u, mv] of [[W, 'f2f3'], [B, 'e7e5'], [W, 'g2g4'], [B, 'd8h4']]) {
+        t += 1000;
+        const r = L.applyMove(g, u, mv, t, Chess);
+        assert.ok(r.update, mv);
+        g = { ...g, ...r.update };
+    }
+    assert.equal(g.status, 'finished');
+    assert.equal(g.result, '0-1');
+    assert.equal(g.reason, 'mate');
+});
+
+test('Zug nach abgelaufener Zeit = Zeitverlust; Zeitanspruch nur bei 0', async () => {
+    const L = await load();
+    const r = L.applyMove(game(), W, 'g1f3', 1000000 + 61000, Chess);
+    assert.equal(r.update.result, '0-1');
+    assert.equal(r.update.reason, 'timeout');
+    assert.equal(L.claimTimeout(game(), B, 1000000 + 30000).error, 'not_flagged');
+    assert.equal(L.claimTimeout(game(), B, 1000000 + 60001).update.result, '0-1');
+});
+
+test('Uhr läuft erst ab dem zweiten Halbzug', async () => {
+    const L = await load();
+    const r = L.applyMove(game({ fen: START, moves: '', ply: 0 }), W, 'e2e4', 1000000 + 90000, Chess);
+    assert.equal(r.update.white_ms, 60000);
+    assert.equal(r.update.status, undefined);
+});
+
+test('Zeitüberschreitung gegen blanken König = Remis', async () => {
+    const L = await load();
+    const g = game({ fen: '8/8/8/4k3/8/8/4P3/4K3 w - - 0 1', ply: 40 });   // Schwarz hat nur den König
+    assert.equal(L.claimTimeout(g, B, 1000000 + 61000).update.result, '1/2-1/2');
+});
+
+test('Aufgeben, Abbrechen und Remisangebote', async () => {
+    const L = await load();
+    assert.equal(L.resign(game(), W, 1000500).update.result, '0-1');
+    assert.equal(L.abort(game({ ply: 1 }), B).update.result, '*');
+    assert.equal(L.abort(game(), B).error, 'too_late');
+    const offered = { ...game(), ...L.offerDraw(game(), W).update };
+    assert.equal(offered.draw_offer, W);
+    assert.equal(L.acceptDraw(offered, W).error, 'no_offer');
+    assert.equal(L.acceptDraw(offered, B).update.result, '1/2-1/2');
+    assert.equal(L.offerDraw(offered, B).update.result, '1/2-1/2');
+});
+
+test('Elo: Sieger gewinnt, Verlierer verliert, Remis gleicht an', async () => {
+    const L = await load();
+    const [a, b] = L.eloUpdate(1200, 1200, 1, 0, 0);
+    assert.equal(a, 1220); assert.equal(b, 1180);
+    const [c, d] = L.eloUpdate(1500, 1300, 0.5, 50, 50);
+    assert.ok(c < 1500 && d > 1300);
+    const ch = L.ratingChanges('1-0', { elo: 1200, games: 0, wins: 0 }, { elo: 1200, games: 0, losses: 0 });
+    assert.equal(ch.white.wins, 1); assert.equal(ch.black.losses, 1);
+    assert.equal(L.ratingChanges('*', {}, {}), null);
+});
+
+test('Spielernamen werden geprüft', async () => {
+    const L = await load();
+    assert.ok(L.validUsername('Joker_42'));
+    assert.ok(!L.validUsername('ab'));
+    assert.ok(!L.validUsername('Max Muster'));
+    assert.ok(!L.validUsername('admin123'));
+});
+
+test('Datenbank: Gegnersuche, Einladung, Zugriffsregeln (PGlite)', async () => {
+    const { PGlite } = await import('@electric-sql/pglite');
+    const db = new PGlite();
+    // Minimaler Ersatz für die Supabase-Umgebung
+    await db.exec(`
+        create role anon; create role authenticated; create role service_role;
+        create schema auth;
+        create table auth.users (id uuid primary key default gen_random_uuid());
+        create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+        create publication supabase_realtime;
+        grant usage on schema public to anon, authenticated;
+    `);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/schema.sql'), 'utf8'));
+    await db.exec('grant select on all tables in schema public to anon, authenticated; grant insert on public.game_chat, public.progress to authenticated; grant update on public.progress to authenticated;');
+
+    const u1 = (await db.query('insert into auth.users default values returning id')).rows[0].id;
+    const u2 = (await db.query('insert into auth.users default values returning id')).rows[0].id;
+    const profiles = (await db.query('select username from public.profiles')).rows;
+    assert.equal(profiles.length, 2);
+    assert.match(profiles[0].username, /^Spieler\d{6}$/);
+
+    // Erste Suche legt wartende Partie an, zweite Suche tritt bei
+    const g1 = (await db.query(`select public.match_seek($1, 'blitz', 180000) as id`, [u1])).rows[0].id;
+    let g = (await db.query('select * from public.games where id = $1', [g1])).rows[0];
+    assert.equal(g.status, 'waiting');
+    const g2 = (await db.query(`select public.match_seek($1, 'blitz', 180000) as id`, [u2])).rows[0].id;
+    assert.equal(g2, g1);
+    g = (await db.query('select * from public.games where id = $1', [g1])).rows[0];
+    assert.equal(g.status, 'active');
+    assert.deepEqual([g.white, g.black].sort(), [u1, u2].sort());
+
+    // Andere Bedenkzeit findet keinen Gegner
+    const g3 = (await db.query(`select public.match_seek($1, 'bullet', 60000) as id`, [u1])).rows[0].id;
+    assert.notEqual(g3, g1);
+
+    // Einladung per Link
+    const ch = (await db.query(`insert into public.games (tc, private, created_by, white_ms, black_ms) values ('rapid', true, $1, 600000, 600000) returning id`, [u1])).rows[0].id;
+    assert.equal((await db.query('select public.join_challenge($1, $2) as r', [u1, ch])).rows[0].r, 'own_game');
+    assert.equal((await db.query('select public.join_challenge($1, $2) as r', [u2, ch])).rows[0].r, 'ok');
+    assert.equal((await db.query('select public.join_challenge($1, $2) as r', [u2, ch])).rows[0].r, 'not_waiting');
+
+    // Zugriffsregeln als angemeldeter Benutzer u1
+    const asUser = async (uid, sql, params) => {
+        await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`);
+        try { return await db.query(sql, params); } finally { await db.exec('reset role;'); }
+    };
+    await assert.rejects(asUser(u1, `update public.profiles set elo = 3000 where id = $1`, [u1]));
+    await assert.rejects(asUser(u1, `update public.games set result = '1-0' where id = $1`, [g1]));
+    await asUser(u1, 'insert into public.game_chat (game_id, user_id, code) values ($1, $2, 3)', [g1, u1]);
+    await assert.rejects(asUser(u1, 'insert into public.game_chat (game_id, user_id, code) values ($1, $2, 11)', [g1, u1]));
+    await assert.rejects(asUser(u1, 'insert into public.game_chat (game_id, user_id, code) values ($1, $2, 1)', [g1, u2]));
+    await asUser(u1, `insert into public.progress (user_id, data) values ($1, '{"x":1}')`, [u1]);
+    const foreign = await asUser(u2, 'select * from public.progress');
+    assert.equal(foreign.rows.length, 0);
+    const third = (await db.query('insert into auth.users default values returning id')).rows[0].id;
+    const visible = await asUser(third, 'select * from public.games where id = $1', [g1]);
+    assert.equal(visible.rows.length, 0);
+    const chatVisible = await asUser(third, 'select * from public.game_chat');
+    assert.equal(chatVisible.rows.length, 0);
+    await db.close();
+});

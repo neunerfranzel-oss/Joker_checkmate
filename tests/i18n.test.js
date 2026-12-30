@@ -31,7 +31,7 @@ test('Platzhalter stimmen in allen Sprachen überein', () => {
 
 test('alle in index.html und app.js verwendeten Schlüssel existieren', () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const js = fs.readFileSync(path.join(root, 'assets/app.js'), 'utf8');
+    const js = fs.readFileSync(path.join(root, 'assets/app.js'), 'utf8') + fs.readFileSync(path.join(root, 'assets/online.js'), 'utf8');
     const keys = new Set();
     for (const m of html.matchAll(/data-i18n(?:-html|-title|-aria|-placeholder|-alt)?="([^"]+)"/g)) keys.add(m[1]);
     for (const m of js.matchAll(/\bt\('([a-z][\w.]+)'/g)) keys.add(m[1]);

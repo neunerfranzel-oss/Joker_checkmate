@@ -12,7 +12,13 @@ const SITE_CONFIG = {
     githubUser: 'neunerfranzel-oss',
     repoUrl: 'https://github.com/neunerfranzel-oss/Joker_checkmate',
     siteUrl: 'https://neunerfranzel-oss.github.io/Joker_checkmate/',
-    lastUpdated: '2026-12-30'
+    lastUpdated: '2026-12-30',
+
+    // Online-Modus (Supabase). Beide Werte findest du im Supabase-Dashboard unter
+    // Project Settings → API ("Project URL" und "anon public" Key). Der anon-Key ist
+    // öffentlich gedacht und darf hier stehen; den service_role-Key NIE hier eintragen.
+    supabaseUrl: '',
+    supabaseAnonKey: ''
 };
 
 if (typeof module !== 'undefined') module.exports = { SITE_CONFIG };

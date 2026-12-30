@@ -102,6 +102,7 @@
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify([...learnedSet]));
         } catch (e) { /* z. B. privater Modus – Fortschritt nur für diese Sitzung */ }
+        if (window.JCOnline) window.JCOnline.progressChanged();
     }
 
     const learnedSet = loadLearned();
@@ -310,9 +311,10 @@
     let currentView = 'start';
 
     /** Wechselt zwischen Startseite und Trainer (mit Browser-Verlauf über #start / #training). */
-    const VIEW_HASH = { start: '#start', trainer: '#training', puzzles: '#aufgaben' };
+    const VIEW_HASH = { start: '#start', trainer: '#training', puzzles: '#aufgaben', online: '#online' };
 
     function viewFromHash() {
+        if (location.hash.startsWith('#online/')) return 'online';   // Einladungslink #online/<Partie-ID>
         return Object.keys(VIEW_HASH).find(v => VIEW_HASH[v] === location.hash) || 'start';
     }
 
@@ -321,8 +323,10 @@
         $('view-start').classList.toggle('hidden', currentView !== 'start');
         $('view-trainer').classList.toggle('hidden', currentView !== 'trainer');
         $('view-puzzles').classList.toggle('hidden', currentView !== 'puzzles');
+        $('view-online').classList.toggle('hidden', currentView !== 'online');
         $('nav-start').className = currentView === 'start' ? NAV_ACTIVE : NAV_IDLE;
         $('nav-puzzles').className = currentView === 'puzzles' ? NAV_ACTIVE : NAV_IDLE;
+        $('nav-online').className = currentView === 'online' ? NAV_ACTIVE : NAV_IDLE;
         if (currentView !== 'trainer') {
             $('nav-openings').className = NAV_IDLE;
             $('nav-gambits').className = NAV_IDLE;
@@ -330,7 +334,9 @@
         }
         if (currentView === 'start') renderStartPage();
         if (currentView === 'puzzles') openPuzzles();
-        const hash = VIEW_HASH[currentView];
+        const inviteHash = location.hash.startsWith('#online/') ? location.hash : null;
+        if (currentView === 'online' && window.JCOnline) window.JCOnline.open(inviteHash ? inviteHash.slice(8) : null);
+        const hash = currentView === 'online' && inviteHash && !updateHash ? inviteHash : VIEW_HASH[currentView];
         if (updateHash && location.hash !== hash) history.pushState(null, '', hash);
         window.scrollTo({ top: 0 });
     }
@@ -446,6 +452,7 @@
 
     function savePuzzleState() {
         try { localStorage.setItem(PUZZLE_KEY, JSON.stringify(pzState)); } catch (e) { /* ignorieren */ }
+        if (window.JCOnline) window.JCOnline.progressChanged();
     }
 
     const pzLevel = () => PUZZLE_LEVELS[pzState.level];
@@ -2506,6 +2513,30 @@
     /* ========================================================================
      * 10. START & ÖFFENTLICHE HANDLER (für onclick-Attribute im HTML)
      * ===================================================================== */
+    /** Schnittstelle für assets/online.js (Online-Partien und Fortschritt-Sync). */
+    window.JC = {
+        t, pieceSvg, playTone, toDeSan, showView,
+        getProgress() {
+            return { learned: [...learnedSet], puzzles: { ...pzState.done } };
+        },
+        mergeProgress(data) {
+            if (!data || typeof data !== 'object') return;
+            (Array.isArray(data.learned) ? data.learned : []).forEach(id => {
+                if (LESSONS.some(l => l.id === id)) learnedSet.add(id);
+            });
+            Object.entries(data.puzzles || {}).forEach(([id, v]) => {
+                if ((v === 1 || v === 2) && v > (pzState.done[id] || 0)) pzState.done[id] = v;
+            });
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify([...learnedSet]));
+                localStorage.setItem(PUZZLE_KEY, JSON.stringify(pzState));
+            } catch (e) { /* ignorieren */ }
+            updateProgress();
+            renderLessonSelector();
+            if (pzStarted) renderPuzzleUi();
+        }
+    };
+
     Object.assign(window, {
         selectMode, setListFilter, renderLessonSelector, setCardTab,
         openRepoModal, closeRepoModal, toggleSound,
@@ -2612,6 +2643,7 @@
         renderStartPage();
         renderLegal();
         if (pzStarted) renderPuzzleUi();
+        if (window.JCOnline) window.JCOnline.refresh();
         setEngineStatus(engineStatusKey);
         $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
         $('move-badge').textContent = t(lastBadge.key);

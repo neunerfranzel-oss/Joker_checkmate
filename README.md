@@ -54,6 +54,7 @@ assets/
   lessons.js            Lektionsdatenbank – hier neue Eröffnungen ergänzen
   engine.js             Anbindung an Stockfish (UCI über Web Worker)
   puzzles.data.js       200 Lernaufgaben in 10 Stufen (Lichess, CC0)
+  online.js             Online-Modus: Login, Lobby, Online-Brett, Chat-Sätze, Rangliste, Archiv
   legal.js              Datenschutz, Kontakt/Impressum, Lizenzen (de, en, da)
   site-config.js        Betreiberangaben (Name, E-Mail, Ort) – hier ausfüllen
   pieces.js             SVG-Schachfiguren
@@ -101,6 +102,19 @@ Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln 
 ## Gestaltung und Abgrenzung
 
 Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grün/Blau/Rot mit passender Oberfläche, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
+
+## Online spielen (Konten, Elo, Rangliste)
+
+Unter **Online** (`#online`) spielt man mit einem Konto (Anmeldung mit Google) gegen andere Menschen:
+
+- Gegnersuche für Bullet (1 min), Blitz (3 min) und Rapid (10 min) oder Einladung eines Freundes per Link
+- Elo-Wertung (Start 1200), öffentliche Rangliste, eigenes Partiearchiv
+- Remis anbieten, aufgeben, abbrechen (vor dem 2. Zug), Zeitüberschreitung
+- Chat mit 10 vorgegebenen Sätzen (kein freier Text – auch Kinder spielen mit)
+- Lernfortschritt (Lektionen und Lernaufgaben) wird auf allen Geräten synchronisiert
+- Konto jederzeit löschbar
+
+Technik: Supabase (Datenbank in der EU, Realtime, Login) plus Edge Function, die jeden Zug und die Uhr prüft. Einrichtung Schritt für Schritt: [docs/ONLINE-SETUP.md](docs/ONLINE-SETUP.md). Ohne Einrichtung zeigt der Bereich nur einen Hinweis; alles andere bleibt unverändert.
 
 ## Partien auf Zeit & Weltranglisten
 

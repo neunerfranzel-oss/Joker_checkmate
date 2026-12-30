@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230c">
-    <link rel="stylesheet" href="assets/app.css?v=20261230c">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261230d">
+    <link rel="stylesheet" href="assets/app.css?v=20261230d">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -74,6 +74,9 @@
                     </button>
                     <button type="button" id="nav-puzzles" onclick="showView('puzzles')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.puzzles">
                         Lernaufgaben
+                    </button>
+                    <button type="button" id="nav-online" onclick="showView('online')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.online">
+                        Online
                     </button>
                 </nav>
             </div>
@@ -217,6 +220,9 @@
                     <button type="button" onclick="showView('puzzles')" class="px-5 py-2.5 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-sm font-semibold border border-accent/40 transition" data-i18n="start.btnPuzzles">
                         Lernaufgaben lösen
                     </button>
+                    <button type="button" onclick="showView('online')" class="px-5 py-2.5 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-sm font-semibold border border-accent/40 transition" data-i18n="start.btnOnline">
+                        Online spielen
+                    </button>
                     <button type="button" id="start-continue" onclick="continueLearning()" class="hidden px-5 py-2.5 rounded-md bg-ui-800 hover:bg-ui-700 text-zinc-200 text-sm font-semibold border border-zinc-700/60 transition">
                         Weiterlernen
                     </button>
@@ -354,6 +360,143 @@
     </section>
 
     <!-- ================= TRAINER ================= -->
+    <!-- Online spielen -->
+    <section id="view-online" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-4">
+        <div class="space-y-1">
+            <h1 class="text-2xl font-extrabold text-white" data-i18n="on.title">Online spielen</h1>
+            <p class="text-sm text-zinc-400 max-w-3xl" data-i18n="on.intro">Spiele gegen Menschen auf der ganzen Welt.</p>
+        </div>
+        <div id="on-status" class="hidden" role="status" aria-live="polite"></div>
+
+        <div id="on-notconfigured" class="hidden bg-ui-900 rounded-lg border border-zinc-700/60 p-5 text-sm text-zinc-300 space-y-2">
+            <p class="font-semibold text-white" data-i18n="on.notConfiguredTitle">Online-Modus wird gerade eingerichtet</p>
+            <p data-i18n="on.notConfigured">Konten und Online-Partien sind bald verfügbar.</p>
+        </div>
+
+        <div id="on-login" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-ui-900 rounded-lg border border-accent/50 p-6 space-y-4">
+                <h2 class="text-lg font-bold text-white" data-i18n="on.loginTitle">Anmelden</h2>
+                <p class="text-sm text-zinc-300" data-i18n="on.loginText">Mit einem Konto spielst du online, bekommst eine Elo-Wertung und dein Fortschritt ist auf allen Geräten gespeichert.</p>
+                <button type="button" onclick="JCOnline.login()" class="flex items-center gap-3 px-5 py-3 rounded-md bg-white hover:bg-zinc-100 text-zinc-900 text-sm font-bold shadow">
+                    <svg viewBox="0 0 48 48" class="w-5 h-5" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    <span data-i18n="on.google">Mit Google anmelden</span>
+                </button>
+                <p class="text-[11px] text-zinc-500" data-i18n-html="on.loginNote">Mit der Anmeldung gilt die Datenschutzerklärung.</p>
+            </div>
+            <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-5 space-y-2">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400" data-i18n="on.ranking">Rangliste</h2>
+                <div id="on-ranking-list-public" class="space-y-0.5 text-sm max-h-96 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <form id="on-name" class="hidden bg-ui-900 rounded-lg border border-accent/50 p-6 space-y-3 max-w-lg" onsubmit="JCOnline.saveName(event)">
+            <h2 class="text-lg font-bold text-white" data-i18n="on.nameTitle">Wähle deinen Spielernamen</h2>
+            <p class="text-sm text-zinc-300" data-i18n="on.nameText">Dieser Name ist für andere sichtbar.</p>
+            <input id="on-name-input" maxlength="20" autocomplete="off" required pattern="[A-Za-z0-9_]{3,20}" class="w-full bg-ui-800 border border-zinc-700 text-zinc-100 rounded px-3 py-2" data-i18n-placeholder="on.namePlaceholder" placeholder="z. B. Springerkönig_7">
+            <button type="submit" class="px-5 py-2.5 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-sm font-bold" data-i18n="on.nameSave">Speichern</button>
+        </form>
+
+        <div id="on-lobby" class="hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-5 items-start">
+            <div class="space-y-4">
+                <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-5 flex flex-wrap items-center gap-4">
+                    <div class="flex-1 min-w-[10rem]">
+                        <div id="on-me-name" class="text-xl font-extrabold text-white"></div>
+                        <div class="text-sm"><span id="on-me-elo" class="text-accent font-bold"></span> · <span id="on-me-stats" class="text-zinc-400"></span></div>
+                    </div>
+                    <button type="button" onclick="JCOnline.logout()" class="px-3 py-1.5 rounded-md bg-ui-800 hover:bg-ui-700 border border-zinc-700/60 text-xs text-zinc-300" data-i18n="on.logout">Abmelden</button>
+                </div>
+                <div class="bg-ui-900 rounded-lg border border-accent/50 p-5 space-y-4">
+                    <div id="on-seek-buttons" class="space-y-4">
+                        <div>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400 mb-2" data-i18n="on.findOpponent">Gegner suchen</h2>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" onclick="JCOnline.seek('bullet')" class="px-3 py-4 rounded-lg bg-accent hover:bg-accent-dark text-ui-900 font-extrabold" data-i18n="tc.bullet">Bullet · 1 min</button>
+                                <button type="button" onclick="JCOnline.seek('blitz')" class="px-3 py-4 rounded-lg bg-accent hover:bg-accent-dark text-ui-900 font-extrabold" data-i18n="tc.blitz">Blitz · 3 min</button>
+                                <button type="button" onclick="JCOnline.seek('rapid')" class="px-3 py-4 rounded-lg bg-accent hover:bg-accent-dark text-ui-900 font-extrabold" data-i18n="tc.rapid">Rapid · 10 min</button>
+                            </div>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400 mb-2" data-i18n="on.inviteFriend">Freund einladen (Link)</h2>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="JCOnline.invite('bullet')" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="tc.bullet">Bullet · 1 min</button>
+                                <button type="button" onclick="JCOnline.invite('blitz')" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="tc.blitz">Blitz · 3 min</button>
+                                <button type="button" onclick="JCOnline.invite('rapid')" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="tc.rapid">Rapid · 10 min</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="on-searching" class="hidden text-center space-y-3 py-4">
+                        <div class="text-3xl animate-pulse">♞</div>
+                        <p class="text-white font-semibold"><span data-i18n="on.searching">Suche Gegner …</span> <span id="on-searching-tc" class="text-accent"></span></p>
+                        <button type="button" onclick="JCOnline.cancelWait()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="on.cancel">Abbrechen</button>
+                    </div>
+                    <div id="on-invite" class="hidden space-y-3">
+                        <p class="text-sm text-white"><span data-i18n="on.inviteText">Schicke diesen Link deinem Freund:</span> <span id="on-invite-tc" class="text-accent font-semibold"></span></p>
+                        <div class="flex gap-2">
+                            <input id="on-invite-link" readonly class="flex-1 min-w-0 bg-ui-800 border border-zinc-700 text-zinc-200 rounded px-3 py-2 text-xs font-mono">
+                            <button type="button" onclick="JCOnline.copyInvite()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="on.copy">Kopieren</button>
+                        </div>
+                        <p class="text-xs text-zinc-400 animate-pulse" data-i18n="on.waitingFriend">Warte auf deinen Freund …</p>
+                        <button type="button" onclick="JCOnline.cancelWait()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="on.cancel">Abbrechen</button>
+                    </div>
+                </div>
+                <button type="button" onclick="JCOnline.deleteAccount()" class="text-[11px] text-zinc-500 hover:text-rose-300 underline" data-i18n="on.deleteAccount">Konto löschen</button>
+            </div>
+            <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-4 space-y-3">
+                <div class="flex gap-2">
+                    <button type="button" id="on-tab-ranking" onclick="JCOnline.setLobbyTab('ranking')" data-i18n="on.ranking">Rangliste</button>
+                    <button type="button" id="on-tab-archive" onclick="JCOnline.setLobbyTab('archive')" data-i18n="on.archive">Meine Partien</button>
+                </div>
+                <div id="on-ranking"><div id="on-ranking-list" class="space-y-0.5 text-sm max-h-[28rem] overflow-y-auto"></div></div>
+                <div id="on-archive" class="hidden"><div id="on-archive-list" class="space-y-1.5 text-sm max-h-[28rem] overflow-y-auto"></div></div>
+            </div>
+        </div>
+
+        <div id="on-game" class="hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+            <div class="w-full max-w-[600px] mx-auto space-y-2">
+                <div class="flex items-center justify-between gap-2 text-sm">
+                    <span><span id="on-opp-name" class="font-semibold text-white"></span> <span id="on-opp-elo" class="text-zinc-400"></span></span>
+                    <span id="on-clock-top"></span>
+                </div>
+                <div class="board-box relative" id="on-board-box">
+                    <div id="on-grid" class="chess-grid"></div>
+                    <div id="on-promo" class="hidden absolute inset-0 bg-black/75 z-20 flex items-center justify-center">
+                        <div id="on-promo-options" class="flex gap-2 bg-ui-900 border border-zinc-600 rounded-lg p-3"></div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-sm">
+                    <span><span id="on-my-name" class="font-semibold text-white"></span> <span id="on-my-elo" class="text-zinc-400"></span></span>
+                    <span id="on-clock-bottom"></span>
+                </div>
+            </div>
+            <aside class="space-y-3">
+                <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-4 space-y-3">
+                    <div class="text-xs text-zinc-400"><span data-i18n="on.online">Online</span> · <span id="on-game-tc"></span></div>
+                    <div id="on-result"></div>
+                    <div id="on-draw-offer" class="hidden rounded-md border border-accent/50 bg-accent/10 px-3 py-2 text-sm text-white space-y-2">
+                        <p data-i18n="on.drawOfferText">Dein Gegner bietet Remis an.</p>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="JCOnline.acceptDraw()" class="px-3 py-1.5 rounded-md bg-accent text-ui-900 text-xs font-bold" data-i18n="on.accept">Annehmen</button>
+                            <button type="button" onclick="JCOnline.declineDraw()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="on.decline">Ablehnen</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="on-abort" onclick="JCOnline.abort()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition" data-i18n="on.abort">Abbrechen</button>
+                        <button type="button" id="on-draw" onclick="JCOnline.offerDraw()" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-xs font-semibold transition disabled:opacity-50" data-i18n="on.offerDraw">Remis anbieten</button>
+                        <button type="button" id="on-resign" onclick="JCOnline.resign()" class="px-3 py-2 rounded-md bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-semibold" data-i18n="on.resign">Aufgeben</button>
+                        <button type="button" id="on-back" onclick="JCOnline.backToLobby()" class="px-3 py-2 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-xs font-bold" data-i18n="on.backLobby">Zurück zur Lobby</button>
+                    </div>
+                    <div id="on-moves" class="bg-ui-800 border border-zinc-700/60 rounded-md p-2 font-mono text-xs text-zinc-300 max-h-32 overflow-y-auto"></div>
+                </div>
+                <div class="bg-ui-900 rounded-lg border border-zinc-700/60 p-4 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400" data-i18n="on.chat">Chat</h3>
+                    <div id="on-chat-log" class="h-28 overflow-y-auto bg-ui-800 border border-zinc-700/60 rounded-md p-2 text-xs space-y-0.5"></div>
+                    <div id="on-chat-buttons" class="flex flex-wrap gap-1.5"></div>
+                    <p class="text-[11px] text-zinc-500" data-i18n="on.chatNote">Zum Schutz aller Spieler gibt es nur vorgegebene Sätze.</p>
+                </div>
+            </aside>
+        </div>
+    </section>
+
     <!-- Lernaufgaben -->
     <section id="view-puzzles" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-4">
         <div class="space-y-1">
@@ -732,15 +875,17 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230c"></script>
-<script src="assets/pieces.js?v=20261230c"></script>
-<script src="assets/i18n.js?v=20261230c"></script>
-<script src="assets/lessons.js?v=20261230c"></script>
-<script src="assets/lessons.i18n.js?v=20261230c"></script>
-<script src="assets/site-config.js?v=20261230c"></script>
-<script src="assets/legal.js?v=20261230c"></script>
-<script src="assets/puzzles.data.js?v=20261230c"></script>
-<script src="assets/engine.js?v=20261230c"></script>
-<script src="assets/app.js?v=20261230c"></script>
+<script src="vendor/chess.js?v=20261230d"></script>
+<script src="assets/pieces.js?v=20261230d"></script>
+<script src="assets/i18n.js?v=20261230d"></script>
+<script src="assets/lessons.js?v=20261230d"></script>
+<script src="assets/lessons.i18n.js?v=20261230d"></script>
+<script src="assets/site-config.js?v=20261230d"></script>
+<script src="assets/legal.js?v=20261230d"></script>
+<script src="assets/puzzles.data.js?v=20261230d"></script>
+<script src="vendor/supabase/supabase.js?v=20261230d"></script>
+<script src="assets/online.js?v=20261230d"></script>
+<script src="assets/engine.js?v=20261230d"></script>
+<script src="assets/app.js?v=20261230d"></script>
 </body>
 </html>

@@ -88,3 +88,12 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - 200 Aufgaben aus der Lichess-Puzzle-Datenbank (CC0), je 20 pro Stufe nach Lichess-Wertung (Basics ≈ 470–635 bis Grossmeister ≈ 2750–2950), bevorzugt beliebte Aufgaben mit vielen Spielen und gemischten Motiven.
 - Ablauf: Gegnerzug, dann Lösung; jeder sofort mattsetzende Zug zählt ebenfalls als richtig. Fortschritt in `chess_n9_puzzles_v1` (localStorage, wird von „Lokale Daten löschen“ erfasst).
 - Tests: alle Züge legal, Matt-Aufgaben enden matt, durchschnittliche Wertung steigt je Stufe, Stufen und Motive in allen Sprachen übersetzt.
+
+## 11. Online-Modus (Dezember 2026)
+
+- Architektur: statische Seite (GitHub Pages) + Supabase (Postgres mit Row Level Security, Realtime, Google-Login) + Edge Function `play`. Clients haben nur Lesezugriff auf Profile/Partien; Schreiben ausschliesslich über die Funktion (Service-Rolle). Eigener Fortschritt und Chat-Sätze dürfen Clients direkt schreiben (RLS: nur eigene Zeilen, nur Codes 1–10, max. 60 pro Partie).
+- Server prüft Züge mit chess.js (Neuaufbau aus der Zugliste, dadurch auch Dreifach-Wiederholung), Uhr serverseitig (läuft ab dem 2. Halbzug), Zeitanspruch nur bei tatsächlich 0, Remis bei Zeitüberschreitung ohne Mattmaterial, Elo (K 40/20). Optimistische Sperre über `ply` + `status` gegen doppelte Züge.
+- Gegnersuche atomar in SQL (`FOR UPDATE SKIP LOCKED`), Suchen ohne Ping > 30 s werden übergangen. Einladung per Link (`#online/<id>`).
+- Kinderschutz: keine freien Texte, Spielername statt Klarname, Hinweis „unter 16 nur mit Erlaubnis der Eltern“, Konto löschbar.
+- Tests: `tests/online.test.js` (Logik + Schema in PGlite inkl. RLS), Browser-Test mit nachgebautem Supabase-Client (zwei Spieler: Suche, Züge, Chat, Remis, Elo, Archiv, Rangliste, Einladung, Abbruch). Die Edge Function ist mit `deno check` typgeprüft.
+- Einrichtung: docs/ONLINE-SETUP.md.
