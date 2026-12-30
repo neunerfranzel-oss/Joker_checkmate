@@ -178,3 +178,10 @@ Ursprünglich mit Google Gemini (Canvas) erstellt, anschliessend überarbeitet u
 ### Versionsnummer bei Änderungen
 
 In `index.html` tragen alle eingebundenen Dateien den Zusatz `?v=…`. Nach Änderungen an JS/CSS diesen Wert erhöhen, damit Browser nicht eine alte, zwischengespeicherte Datei mit einer neuen Seite kombinieren.
+
+
+## Look & chess.com
+
+- Standard-Design „Klassik“ (grün/graphit) mit Seitenleiste links (Desktop) bzw. Navigationsleiste unten (Handy), Spielerleisten mit Avatar und Uhr, 3D-Knöpfen und Zugliste. Pink/Grün/Blau/Rot bleiben in den Einstellungen wählbar.
+- Startseite: Knopf „Test your skill“ → chess.com (externer Link, neuer Tab).
+- Nach einem gelernten Gambit erscheint „Wanna test in a real game?“: Ja öffnet chess.com, Nein führt zur Startseite.

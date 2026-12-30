@@ -2,6 +2,14 @@
 
 /* ===== Farbdesigns: alle Farben laufen über diese Variablen (siehe Einstellungen) ===== */
 :root,
+html[data-theme="classic"] {
+    --c-accent: 129 182 76;      --c-accent-dark: 105 153 56;
+    --c-ui-900: 38 37 34;        --c-ui-800: 49 46 43;   --c-ui-700: 62 59 55;   --c-ui-600: 77 73 68;   --c-ui-500: 94 90 84;
+    --sq-light: #ebecd0;         --sq-dark: #739552;
+    --sq-selected: #d6d65a;      --sq-last-light: #f5f68a;  --sq-last-dark: #b9ca43;
+    --neon-core: #e4f5cf;        --logo-hue: 150deg;
+}
+
 html[data-theme="pink"] {
     --c-accent: 236 72 153;      --c-accent-dark: 219 39 119;
     --c-ui-900: 31 26 38;        --c-ui-800: 42 36 51;   --c-ui-700: 58 50 69;   --c-ui-600: 74 64 87;   --c-ui-500: 90 79 106;
@@ -495,6 +503,7 @@ html[data-bg="custom"] {
 .sq.premove { box-shadow: inset 0 0 0 999px rgba(225, 29, 72, 0.38); }
 
 /* ---------- chess_joker: animierte Figur über dem Brett ---------- */
+.joker-stage.hidden { display: none; }
 .joker-stage { position: relative; display: flex; align-items: flex-end; gap: 10px; min-height: 140px; }
 .joker-figbox { position: relative; width: 130px; height: 138px; flex: none; }
 .joker-fig { width: 100%; height: 100%; overflow: visible; }
@@ -523,7 +532,7 @@ html[data-bg="custom"] {
 .joker-stage.won .jk-head { animation: jkJump .5s ease-in-out infinite alternate; }
 @keyframes jkJump { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 .joker-stage.lost .jk-head { transform: rotate(12deg) translateY(4px); }
-.joker-bubble { position: relative; align-self: flex-start; margin-top: 6px; max-width: 340px; background: #fdf2f8; color: #1e1a26;
+.joker-bubble { position: relative; align-self: flex-start; margin-top: 6px; max-width: 340px; background: #fafaf9; color: #1e1a26;
     font-size: 13px; font-weight: 600; line-height: 1.35; padding: 8px 12px; border-radius: 14px; border: 2px solid rgb(var(--c-accent));
     opacity: 0; transform: translateY(4px) scale(.96); transition: opacity .25s, transform .25s; }
 .joker-bubble::before { content: ''; position: absolute; left: -10px; top: 18px; border: 8px solid transparent; border-right-color: rgb(var(--c-accent)); border-left: 0; }
@@ -547,3 +556,134 @@ input[type="submit"],
 .feature-card button { border-radius: 18px !important; }
 /* Kleine quadratische Knöpfe (Aufgaben-Nummern, Farbwahl) werden rund */
 #pz-grid-nums button { border-radius: 9999px !important; aspect-ratio: 1 / 1; height: auto; }
+
+
+/* ======================================================================
+ * Look angelehnt an grosse Schachplattformen (eigene Umsetzung):
+ * Seitenleiste links, Spielerleisten mit Avatar und Uhr, 3D-Knöpfe, Zugliste
+ * ==================================================================== */
+
+/* --- 3D-Knöpfe: kräftige Unterkante, beim Drücken einsinken --- */
+button.bg-accent:not(#topbar button),
+button.bg-ui-900, button.bg-ui-800, button.bg-ui-700 {
+    box-shadow: inset 0 -4px 0 rgb(0 0 0 / .28);
+    transition: transform .06s, box-shadow .06s, background-color .15s, filter .15s;
+}
+button.bg-accent:not(#topbar button) { font-weight: 800; padding-bottom: calc(0.5rem + 2px); }
+button.bg-accent:not(#topbar button):hover { filter: brightness(1.08); }
+button.bg-accent:not(#topbar button):active,
+button.bg-ui-900:active, button.bg-ui-800:active, button.bg-ui-700:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 -2px 0 rgb(0 0 0 / .28);
+}
+#topbar button { box-shadow: none; }
+
+/* --- Spielerleisten über und unter dem Brett --- */
+.player-bar {
+    display: flex; align-items: center; gap: .6rem;
+    padding: 0 .1rem;
+    min-height: 44px;
+}
+.pbar-avatar {
+    width: 40px; height: 40px; flex: none;
+    border-radius: 6px;
+    background: rgb(var(--c-ui-600));
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+}
+.pbar-avatar[data-color="b"] { background: #d9d6cf; }
+.pbar-avatar[data-color="w"] { background: #3a3835; }
+.pbar-avatar svg { width: 34px; height: 34px; }
+.pbar-avatar.pbar-joker { background: #1d1a24; }
+.pbar-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pbar-info { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.pbar-name { font-size: .9rem; font-weight: 700; color: #f4f4f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbar-sub { font-size: .72rem; color: #a1a1aa; }
+
+.player-bar .clock {
+    flex: none;
+    min-width: 104px;
+    padding: .35rem .7rem;
+    border-radius: 6px;
+    text-align: right;
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 1.45rem; font-weight: 700; line-height: 1.15;
+    background: rgb(var(--c-ui-900));
+    color: #8b8984;
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / .3);
+}
+.player-bar .clock.clock-active { background: #f3f3f1; color: #1c1b19; }
+.player-bar .clock.clock-low { background: #f6d9d6; color: #b42318; }
+.player-bar .clock.clock-flag { background: #dc2626; color: #fff; }
+
+/* --- Zugliste: Nummer | Weiss | Schwarz --- */
+#practice-notation { padding: 0; font-size: .82rem; }
+#practice-notation .ml-row {
+    display: grid; grid-template-columns: 2.6rem 1fr 1fr;
+    align-items: center;
+    padding: .22rem .6rem;
+}
+#practice-notation .ml-row:nth-child(even) { background: rgb(255 255 255 / .035); }
+#practice-notation .ml-num { color: #8b8984; }
+#practice-notation .ml-move { font-weight: 600; color: #e7e5e4; justify-self: start; padding: 0 .35rem; border-radius: 4px; }
+#practice-notation .ml-last { background: rgb(255 255 255 / .16); border-bottom: 2px solid rgb(var(--c-accent)); }
+
+/* --- Seitenleiste links auf grossen Bildschirmen --- */
+.nav-ico { display: none; }
+@media (min-width: 1024px) {
+    body { padding-left: 176px; }
+    #topbar {
+        position: fixed; left: 0; top: 0; bottom: 0; width: 176px;
+        padding: 14px 10px; border-bottom: 0;
+        border-right: 1px solid rgb(255 255 255 / .06);
+        overflow-y: auto;
+        background: rgb(var(--c-ui-900));
+    }
+    #topbar > div { flex-direction: column; align-items: stretch; height: 100%; flex-wrap: nowrap; gap: 18px; max-width: none; }
+    #topbar > div > div:first-child { flex-direction: column; align-items: stretch; gap: 18px; }
+    #topbar > div > div:first-child > button:first-child { flex-direction: column; text-align: center; gap: 6px; }
+    #topbar > div > div:first-child > button:first-child img { width: 56px; height: 56px; }
+    #topbar > div > div:first-child > button:first-child span { font-size: .95rem; }
+    #topbar nav { flex-direction: column; align-items: stretch; background: transparent; border: 0; padding: 0; gap: 2px; }
+    #topbar nav button {
+        display: flex; align-items: center; gap: 10px;
+        padding: 9px 10px; font-size: .95rem; font-weight: 700;
+        border-radius: 8px; text-align: left;
+    }
+    #topbar nav button:not(.bg-accent):hover { background: rgb(255 255 255 / .06); }
+    .nav-ico { display: inline-flex; width: 26px; justify-content: center; font-size: 1.35rem; line-height: 1; }
+    #topbar nav button:not(.bg-accent) .nav-ico { color: rgb(var(--c-accent)); }
+    #topbar > div > div:last-child { margin-top: auto; flex-wrap: wrap; justify-content: center; }
+}
+
+/* --- Handy/Tablet: Navigation als Leiste am unteren Rand --- */
+@media (max-width: 1023px) {
+    body { padding-bottom: 64px; }
+    #topbar nav {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+        border-radius: 0; border: 0; border-top: 1px solid rgb(255 255 255 / .08);
+        background: rgb(var(--c-ui-900));
+    }
+    #topbar nav button {
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 5px 2px; font-size: 10.5px; line-height: 1.1; border-radius: 10px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #topbar nav .nav-ico { display: block; font-size: 1.3rem; line-height: 1; }
+    #topbar nav button:not(.bg-accent) .nav-ico { color: rgb(var(--c-accent)); }
+    .nav-txt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* --- chess.com-Link-Knopf --- */
+.cc-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .7rem 1.4rem; border-radius: 9999px;
+    background: rgb(var(--c-accent)); color: rgb(var(--c-ui-900));
+    font-weight: 800; font-size: 1rem; white-space: nowrap;
+    box-shadow: inset 0 -4px 0 rgb(0 0 0 / .28);
+    transition: transform .06s, filter .15s;
+}
+.cc-btn:hover { filter: brightness(1.08); }
+.cc-btn:active { transform: translateY(2px); }

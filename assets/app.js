@@ -1177,10 +1177,7 @@
             el.textContent = fmtClock(clock[c]);
             const active = clock.running === c;
             const low = clock[c] < 20000;
-            el.className = 'clock font-mono font-bold text-sm px-2 py-0.5 rounded border ' + (clock.flagged === c
-                ? 'bg-rose-600 text-white border-rose-400'
-                : active ? (low ? 'bg-rose-500/20 text-rose-200 border-rose-500/60' : 'bg-accent text-ui-900 border-accent')
-                    : 'bg-ui-800 text-zinc-300 border-zinc-700/60');
+            el.className = 'clock' + (clock.flagged === c ? ' clock-flag' : active ? (low ? ' clock-active clock-low' : ' clock-active') : '');
         });
     }
 
@@ -1657,7 +1654,20 @@
         setMoveBadge('badge.lineDone', 'good');
         updatePracticeText('fb.lineDone');
         $('practice-complete-box').classList.remove('hidden');
+        if (currentLesson.type === 'gambit') setTimeout(openRealGameModal, 900);
     }
+
+    /* ---------- Nach gelerntem Gambit: echte Partie auf chess.com? ---------- */
+    function openRealGameModal() {
+        $('realgame-text').textContent = t('cc.modalText', { name: lx(currentLesson, 'name') });
+        $('realgame-modal').classList.remove('hidden');
+    }
+    /** Ja → chess.com öffnet sich (Link, neuer Tab); Nein → zurück zur Startseite. */
+    function realGameAnswer(yes) {
+        $('realgame-modal').classList.add('hidden');
+        if (!yes) showView('start');
+    }
+    window.realGameAnswer = realGameAnswer;
 
     /** Ab der aktuellen Stellung gegen den gewählten Bot weiterspielen. */
     function startAiContinuation() {
@@ -2320,6 +2330,18 @@
         const oppTxt = t('board.opponent', { color: opp });
         $('player-label').textContent = bottomIsPlayer ? youTxt : oppTxt;
         $('opponent-label').textContent = bottomIsPlayer ? oppTxt : youTxt;
+        // Avatare in den Spielerleisten (Figur in der jeweiligen Farbe, chess_joker mit Narrenkappe)
+        const bottomColor = orientation, topColor = orientation === 'w' ? 'b' : 'w';
+        const setAv = (id, color, isOpp) => {
+            const el = $(id);
+            if (!el) return;
+            const joker = isOpp && isAiMode && isJoker();
+            el.dataset.color = color;
+            el.classList.toggle('pbar-joker', joker);
+            el.innerHTML = joker ? '<img src="assets/chess-joker.svg" alt="">' : pieceSvg(color, 'k');
+        };
+        setAv('avatar-bottom', bottomColor, !bottomIsPlayer);
+        setAv('avatar-top', topColor, bottomIsPlayer);
     }
 
     function renderNotation() {
@@ -2329,14 +2351,16 @@
             box.textContent = t('pr.noMoves');
             return;
         }
-        const parts = [];
+        // Zugliste wie auf grossen Schachseiten: Nummer | Weiss | Schwarz, letzter Zug hervorgehoben
+        const last = hist.length - 1;
+        const cell = i => i < hist.length
+            ? `<span class="ml-move${i === last ? ' ml-last' : ''}">${toDeSan(hist[i])}</span>` : '<span></span>';
+        let html = '';
         for (let i = 0; i < hist.length; i += 2) {
-            const n = Math.floor(i / 2) + 1;
-            const w = toDeSan(hist[i]);
-            const b = hist[i + 1] ? ` ${toDeSan(hist[i + 1])}` : '';
-            parts.push(`${n}. ${w}${b}`);
+            html += `<div class="ml-row"><span class="ml-num">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}</div>`;
         }
-        box.textContent = parts.join('   ');
+        box.innerHTML = html;
+        box.scrollTop = box.scrollHeight;
     }
 
     /* ========================================================================
@@ -2902,10 +2926,10 @@
 
     /* ---------- Sprache & Design (Einstellungen) ---------- */
     const UI_KEY = 'chess_n9_ui_v1';
-    const THEMES = ['pink', 'green', 'blue', 'red'];
+    const THEMES = ['classic', 'pink', 'green', 'blue', 'red'];
     const THEME_COLORS = { pink: '#ec4899', green: '#22c55e', blue: '#3b82f6', red: '#ef4444' };
     const THEME_BG = { pink: '#1f1a26', green: '#161f1a', blue: '#161b26', red: '#24181a' };
-    let uiTheme = 'pink';
+    let uiTheme = 'classic';
     const BACKGROUNDS = ['theme', 'midnight', 'aurora', 'neon', 'carbon', 'custom'];
     const BOARD_STYLES = ['theme', 'wood', 'marble', 'ice', 'slate', 'candy', 'neon'];
     const PIECE_STYLES = ['classic', 'neon', 'gold', 'pastel', 'flat', 'letters'];
@@ -2929,7 +2953,7 @@
         let raw = {};
         try { raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch (e) { raw = {}; }
         I18N.setLanguage(raw.lang || I18N.detectLanguage());
-        uiTheme = THEMES.includes(raw.theme) ? raw.theme : 'pink';
+        uiTheme = THEMES.includes(raw.theme) ? raw.theme : 'classic';
         uiBg = BACKGROUNDS.includes(raw.bg) ? raw.bg : 'theme';
         uiBgColor = /^#[0-9a-f]{6}$/i.test(raw.bgColor || '') ? raw.bgColor : '#2a2433';
         uiBoard = BOARD_STYLES.includes(raw.board) ? raw.board : 'theme';
@@ -2993,7 +3017,7 @@
     }
 
     function applyTheme(theme) {
-        uiTheme = THEMES.includes(theme) ? theme : 'pink';
+        uiTheme = THEMES.includes(theme) ? theme : 'classic';
         document.documentElement.dataset.theme = uiTheme;
         document.querySelectorAll('.theme-option').forEach(b => {
             b.setAttribute('role', 'radio');

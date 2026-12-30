@@ -7,16 +7,16 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230h">
-    <link rel="stylesheet" href="assets/app.css?v=20261230h">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261230i">
+    <link rel="stylesheet" href="assets/app.css?v=20261230i">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
             var ui = JSON.parse(localStorage.getItem('chess_n9_ui_v1') || '{}');
-            document.documentElement.dataset.theme = ui.theme || 'pink';
+            document.documentElement.dataset.theme = ui.theme || 'classic';
             document.documentElement.dataset.bg = ui.bg || 'theme';
             if (ui.bgColor) document.documentElement.style.setProperty('--custom-bg', ui.bgColor);
-        } catch (e) { document.documentElement.dataset.theme = 'pink'; }
+        } catch (e) { document.documentElement.dataset.theme = 'classic'; }
     </script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -34,6 +34,19 @@
     <noscript><p class="p-4 text-center text-sm">Joker_checkmate.com benötigt JavaScript. · Joker_checkmate.com requires JavaScript.</p></noscript>
 
     <!-- Ergebnisfenster (Partieende) – das Brett bleibt dahinter sichtbar -->
+    <!-- Nach einem gelernten Gambit: echte Partie auf chess.com? -->
+    <div id="realgame-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="realgame-title">
+        <div class="bg-ui-900 border border-accent/60 rounded-xl w-full max-w-sm p-6 text-center shadow-2xl space-y-3">
+            <div class="text-5xl" aria-hidden="true">♞</div>
+            <h2 id="realgame-title" class="text-2xl font-extrabold text-white">Wanna test in a real game?</h2>
+            <p id="realgame-text" class="text-sm text-zinc-400"></p>
+            <div class="flex justify-center gap-3 pt-2">
+                <a id="realgame-yes" href="https://www.chess.com/play/online" target="_blank" rel="noopener noreferrer" onclick="realGameAnswer(true)" class="cc-btn" data-i18n="cc.yes">Ja</a>
+                <button type="button" onclick="realGameAnswer(false)" class="px-6 py-2.5 rounded-md bg-ui-700 hover:bg-ui-600 text-white font-bold" data-i18n="cc.no">Nein</button>
+            </div>
+        </div>
+    </div>
+
     <div id="result-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="result-title">
         <div class="bg-ui-900/95 border border-accent/60 rounded-xl w-full max-w-sm p-6 text-center shadow-2xl shadow-accent/20 space-y-2">
             <div id="result-icon" class="text-5xl" aria-hidden="true">🏆</div>
@@ -68,7 +81,7 @@
     </div>
 
     <!-- Top Navigation Bar -->
-    <header class="bg-ui-900 border-b border-zinc-700/60 px-4 py-2.5 sticky top-0 z-30">
+    <header id="topbar" class="bg-ui-900 border-b border-zinc-700/60 px-4 py-2.5 sticky top-0 z-30">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-3 flex-wrap">
             <div class="flex items-center flex-wrap gap-x-4 gap-y-2 sm:gap-6">
                 <button type="button" onclick="showView('start')" data-i18n-title="nav.home" title="Zur Startseite" class="flex items-center gap-2.5 text-left">
@@ -77,21 +90,11 @@
                 </button>
 
                 <nav class="flex items-center gap-1 bg-ui-800 p-1 rounded-md border border-zinc-700/50">
-                    <button type="button" id="nav-start" onclick="showView('start')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.start">
-                        Start
-                    </button>
-                    <button type="button" id="nav-openings" onclick="selectMode('openings')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-accent text-ui-900 transition" data-i18n="nav.openings">
-                        Eröffnungen
-                    </button>
-                    <button type="button" id="nav-gambits" onclick="selectMode('gambits')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.gambits">
-                        Gambits
-                    </button>
-                    <button type="button" id="nav-puzzles" onclick="showView('puzzles')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.puzzles">
-                        Lernaufgaben
-                    </button>
-                    <button type="button" id="nav-online" onclick="showView('online')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition" data-i18n="nav.online">
-                        Online
-                    </button>
+                    <button type="button" id="nav-start" onclick="showView('start')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition"><span class="nav-ico" aria-hidden="true">⌂</span><span class="nav-txt" data-i18n="nav.start">Start</span></button>
+                    <button type="button" id="nav-openings" onclick="selectMode('openings')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold bg-accent text-ui-900 transition"><span class="nav-ico" aria-hidden="true">♞</span><span class="nav-txt" data-i18n="nav.openings">Eröffnungen</span></button>
+                    <button type="button" id="nav-gambits" onclick="selectMode('gambits')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition"><span class="nav-ico" aria-hidden="true">♝</span><span class="nav-txt" data-i18n="nav.gambits">Gambits</span></button>
+                    <button type="button" id="nav-puzzles" onclick="showView('puzzles')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition"><span class="nav-ico" aria-hidden="true">♜</span><span class="nav-txt" data-i18n="nav.puzzles">Lernaufgaben</span></button>
+                    <button type="button" id="nav-online" onclick="showView('online')" class="px-3 py-1.5 rounded text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition"><span class="nav-ico" aria-hidden="true">♚</span><span class="nav-txt" data-i18n="nav.online">Online</span></button>
                 </nav>
             </div>
 
@@ -131,7 +134,8 @@
 
             <div class="space-y-2">
                 <span class="block text-xs font-bold uppercase tracking-wider text-zinc-400" id="design-label" data-i18n="settings.design">Design</span>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-labelledby="design-label" id="theme-options">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-labelledby="design-label" id="theme-options">
+                    <button type="button" class="theme-option" data-theme-value="classic"><span class="theme-dot" style="background:#7fae4a"></span><span data-i18n="theme.classic">Klassik</span></button>
                     <button type="button" class="theme-option" data-theme-value="pink"><span class="theme-dot" style="background:#ec4899"></span><span data-i18n="theme.pink">Pink</span></button>
                     <button type="button" class="theme-option" data-theme-value="green"><span class="theme-dot" style="background:#22c55e"></span><span data-i18n="theme.green">Grün</span></button>
                     <button type="button" class="theme-option" data-theme-value="blue"><span class="theme-dot" style="background:#3b82f6"></span><span data-i18n="theme.blue">Blau</span></button>
@@ -268,6 +272,16 @@
             <button type="button" id="play-joker" onclick="playJoker()" class="px-7 py-3.5 rounded-lg bg-accent hover:bg-accent-dark text-ui-900 text-lg font-extrabold tracking-wide transition shadow-lg shadow-accent/30" data-i18n="joker.play">
                 Play Joker
             </button>
+        </div>
+
+        <!-- Test your skill: echte Partie auf chess.com (externer Link) -->
+        <div class="flex flex-col sm:flex-row items-center gap-4 bg-ui-900 rounded-lg border border-zinc-700/60 p-5">
+            <div class="text-4xl" aria-hidden="true">♟</div>
+            <div class="flex-1 space-y-1 text-center sm:text-left">
+                <h2 class="text-lg font-extrabold text-white" data-i18n="cc.title">Bereit für echte Gegner?</h2>
+                <p class="text-sm text-zinc-400" data-i18n="cc.intro">Spiele auf chess.com gegen Menschen aus aller Welt.</p>
+            </div>
+            <a id="test-skill" href="https://www.chess.com/play/online" target="_blank" rel="noopener noreferrer" class="cc-btn">Test your skill <span aria-hidden="true">↗</span></a>
         </div>
 
         <!-- Fortschritt & Schnellstart -->
@@ -643,9 +657,10 @@
                     </div>
                     <div id="joker-bubble" class="joker-bubble" role="status"></div>
                 </div>
-                <div class="w-full max-w-[540px] flex items-center justify-between text-xs text-zinc-400 mb-1.5 px-1">
-                    <span class="flex items-center gap-2"><span id="opponent-label">Gegner (Schwarz)</span><span id="clock-top" class="hidden"></span></span>
-                    <span id="turn-label" class="font-semibold text-zinc-200">Weiß am Zug</span>
+                <div class="player-bar w-full max-w-[540px] mb-1.5">
+                    <span id="avatar-top" class="pbar-avatar" aria-hidden="true"></span>
+                    <span class="pbar-info"><span id="opponent-label" class="pbar-name">Gegner (Schwarz)</span><span id="turn-label" class="pbar-sub">Weiß am Zug</span></span>
+                    <span id="clock-top" class="hidden"></span>
                 </div>
 
                 <div class="w-full flex items-stretch justify-center gap-2">
@@ -666,9 +681,10 @@
                     </div>
                 </div>
 
-                <div class="w-full max-w-[540px] flex items-center justify-between text-xs text-zinc-400 mt-1.5 px-1">
-                    <span class="flex items-center gap-2"><span id="player-label">Du (Weiß)</span><span id="clock-bottom" class="hidden"></span></span>
-                    <span id="adv-text" class="font-mono text-zinc-300" data-i18n-title="board.evalTitle" title="">0.0</span>
+                <div class="player-bar w-full max-w-[540px] mt-1.5">
+                    <span id="avatar-bottom" class="pbar-avatar" aria-hidden="true"></span>
+                    <span class="pbar-info"><span id="player-label" class="pbar-name">Du (Weiß)</span><span id="adv-text" class="pbar-sub font-mono" data-i18n-title="board.evalTitle" title="">0.0</span></span>
+                    <span id="clock-bottom" class="hidden"></span>
                 </div>
                 <div class="w-full max-w-[540px] text-[11px] text-zinc-500 mt-1 px-1" id="castle-rights" data-i18n-title="board.castleTitle" title="Rochaderechte laut aktueller Stellung"></div>
 
@@ -955,19 +971,19 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230h"></script>
-<script src="assets/pieces.js?v=20261230h"></script>
-<script src="assets/i18n.js?v=20261230h"></script>
-<script src="assets/lessons.js?v=20261230h"></script>
-<script src="assets/lessons.i18n.js?v=20261230h"></script>
-<script src="assets/site-config.js?v=20261230h"></script>
-<script src="assets/legal.js?v=20261230h"></script>
-<script src="assets/puzzles.data.js?v=20261230h"></script>
-<script src="assets/elo.js?v=20261230h"></script>
-<script src="assets/premove.js?v=20261230h"></script>
-<script src="vendor/supabase/supabase.js?v=20261230h"></script>
-<script src="assets/online.js?v=20261230h"></script>
-<script src="assets/engine.js?v=20261230h"></script>
-<script src="assets/app.js?v=20261230h"></script>
+<script src="vendor/chess.js?v=20261230i"></script>
+<script src="assets/pieces.js?v=20261230i"></script>
+<script src="assets/i18n.js?v=20261230i"></script>
+<script src="assets/lessons.js?v=20261230i"></script>
+<script src="assets/lessons.i18n.js?v=20261230i"></script>
+<script src="assets/site-config.js?v=20261230i"></script>
+<script src="assets/legal.js?v=20261230i"></script>
+<script src="assets/puzzles.data.js?v=20261230i"></script>
+<script src="assets/elo.js?v=20261230i"></script>
+<script src="assets/premove.js?v=20261230i"></script>
+<script src="vendor/supabase/supabase.js?v=20261230i"></script>
+<script src="assets/online.js?v=20261230i"></script>
+<script src="assets/engine.js?v=20261230i"></script>
+<script src="assets/app.js?v=20261230i"></script>
 </body>
 </html>
