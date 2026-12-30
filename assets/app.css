@@ -532,3 +532,18 @@ html[data-bg="custom"] {
     .jball, .jball > span, .joker-stage .jk-arm-l, .joker-stage .jk-arm-r, .joker-stage .jk-head { animation: none !important; }
     .joker-stage.juggling .jball.on { display: none; }
 }
+
+/* ---------- Alle Knöpfe abgerundet ---------- */
+button,
+input[type="button"],
+input[type="submit"],
+#ranglisten a { border-radius: 9999px !important; }
+/* Kacheln mit mehreren Zeilen oder Vorschaubild: stark gerundet statt Pillenform */
+.style-option,
+#pz-levels button,
+#start-list-puzzles button,
+#on-promo-options button,
+#promo-options button,
+.feature-card button { border-radius: 18px !important; }
+/* Kleine quadratische Knöpfe (Aufgaben-Nummern, Farbwahl) werden rund */
+#pz-grid-nums button { border-radius: 9999px !important; aspect-ratio: 1 / 1; height: auto; }
