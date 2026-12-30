@@ -928,7 +928,8 @@
 
     function botName(elo) {
         if (elo === JOKER_ELO) return 'chess_joker 🃏';
-        return `Bot ${elo / 100} (${elo} Elo)`;
+        const persona = window.JokerBots && JokerBots.get(elo);
+        return persona ? `${persona.name} (${elo})` : `Bot ${elo / 100} (${elo} Elo)`;
     }
 
     let engineStatusKey = 'pr.engineIdle';
@@ -1077,6 +1078,7 @@
             startPonder();
         } else {
             updatePracticeText('fb.botPlayed', { bot: botName(botElo), move: () => toDeSan(san) });
+            if (Math.random() < 0.4) botSay('move');
         }
         runPremove();
     }
@@ -1280,6 +1282,8 @@
         if (isJoker()) {
             setJokerState(score === 1 ? 'lost' : score === 0 ? 'won' : 'juggling-stop');
             jokerSay(score === 1 ? 'joker.bubbleLost' : score === 0 ? 'joker.bubbleWon' : 'joker.bubbleDraw', 6000);
+        } else {
+            botSay(score === 1 ? 'lose' : score === 0 ? 'win' : 'draw', 7000);
         }
         const before = myElo.elo;
         let after = before;
@@ -1411,6 +1415,131 @@
         bubble.classList.add('show');
         clearTimeout(bubbleTimer);
         bubbleTimer = setTimeout(hideBubble, ms);
+    }
+
+    /* ---------- Sprechblase der Bot-Charaktere (bots.js) ---------- */
+    let botBubbleTimer = null;
+    function botSay(kind, ms = 4200) {
+        const el = $('bot-bubble');
+        if (!el || !isAiMode || isJoker() || !window.JokerBots) return;
+        const text = JokerBots.say(botElo, kind, I18N.getLanguage());
+        if (!text) return;
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(botBubbleTimer);
+        botBubbleTimer = setTimeout(hideBotBubble, ms);
+    }
+    function hideBotBubble() {
+        clearTimeout(botBubbleTimer);
+        const el = $('bot-bubble');
+        if (el) el.classList.remove('show');
+    }
+
+    /* ---------- Spielen-Übersicht: Bots, chess_joker, Coach, Lernen, Aufgaben, Online ---------- */
+    const hub = { elo: null, color: 'w', tc: '' };
+    function hubCardHtml(elo) {
+        const joker = elo === JOKER_ELO;
+        const face = joker ? '<img src="assets/chess-joker.svg" alt="">' : JokerBots.faceSvg(elo);
+        const name = joker ? 'chess_joker' : JokerBots.name(elo);
+        const rating = joker ? '∞' : elo;
+        return `<button type="button" class="hub-bot${joker ? ' hub-bot-joker' : ''}${hub.elo === elo ? ' sel' : ''}" data-elo="${elo}">`
+            + `<span class="hub-bot-face">${face}</span><span class="hub-bot-name">${name}</span><span class="hub-bot-elo">${rating}</span></button>`;
+    }
+    function renderHub() {
+        if (!window.JokerBots) return;
+        $('hub-bots').innerHTML = BOT_CHOICES.map(hubCardHtml).join('');
+        const elo = hub.elo;
+        let face, name, tag, quote;
+        if (elo === JOKER_ELO) {
+            face = '<img src="assets/chess-joker.svg" alt="">';
+            name = 'chess_joker';
+            tag = t('joker.intro');
+            quote = t('joker.hello');
+        } else {
+            face = JokerBots.faceSvg(elo);
+            name = `${JokerBots.name(elo)} · ${elo} Elo`;
+            tag = JokerBots.say(elo, 'tag', I18N.getLanguage());
+            quote = JokerBots.get(elo)[I18N.getLanguage().startsWith('da') ? 'da' : I18N.getLanguage().startsWith('en') ? 'en' : 'de'].hello;
+        }
+        const sel = $('hub-selected');
+        sel.innerHTML = `<span class="hub-sel-face">${face}</span><span class="hub-sel-info"><span class="hub-sel-name"></span><span class="hub-sel-tag"></span><span class="hub-sel-quote"></span></span>`;
+        sel.querySelector('.hub-sel-name').textContent = name;
+        sel.querySelector('.hub-sel-tag').textContent = tag;
+        sel.querySelector('.hub-sel-quote').textContent = `«${quote}»`;
+        ['hub-color', 'hub-tc'].forEach(id => {
+            const v = id === 'hub-color' ? hub.color : hub.tc;
+            $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+        });
+    }
+    function openPlayHub() {
+        if (hub.elo === null) hub.elo = BOT_CHOICES.includes(botElo) ? botElo : BOT_ELOS[0];
+        renderHub();
+        $('play-hub').classList.remove('hidden');
+        $('play-hub').querySelector('.hub-panel').scrollTop = 0;
+    }
+    function closePlayHub() { $('play-hub').classList.add('hidden'); }
+    function hubStart() {
+        closePlayHub();
+        botElo = hub.elo;
+        $('bot-elo').value = String(botElo);
+        saveSettings();
+        orientation = hub.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : hub.color;
+        continueLearning();
+        startNewBotGame(hub.tc || null);
+        if (isJoker()) { updatePracticeText('fb.jokerHello'); jokerSay('joker.hello', 5000); }
+    }
+    function hubGo(where) {
+        closePlayHub();
+        if (where === 'coach') {
+            coachOn = true;
+            $('coach-on').checked = true;
+            saveSettings();
+            updateCoachHint();
+            continueLearning();
+            setCardTab('practice');
+        } else if (where === 'openings' || where === 'gambits') {
+            showView('trainer');
+            goToMode(where);
+        } else showView(where);
+    }
+    function initPlayHub() {
+        $('hub-bots').addEventListener('click', e => {
+            const b = e.target.closest('.hub-bot');
+            if (!b) return;
+            hub.elo = parseInt(b.dataset.elo, 10);
+            renderHub();
+        });
+        $('hub-bots').addEventListener('dblclick', e => { if (e.target.closest('.hub-bot')) hubStart(); });
+        $('hub-color').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { hub.color = b.dataset.v; renderHub(); } });
+        $('hub-tc').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { hub.tc = b.dataset.v; renderHub(); } });
+    }
+    function updateBotPickFace() {
+        const el = $('bot-pick-face');
+        if (!el || !window.JokerBots) return;
+        el.innerHTML = isJoker() ? '<img src="assets/chess-joker.svg" alt="">' : JokerBots.faceSvg(botElo);
+    }
+
+    /* ---------- Kleine Symbole auf den Knöpfen (wie auf grossen Schachseiten) ---------- */
+    const BUTTON_ICONS = {
+        'start.btnOpenings': 'learn', 'start.btnGambits': 'gambit', 'start.btnPuzzles': 'puzzle', 'start.btnOnline': 'online',
+        'start.play': 'play', 'joker.play': 'play', 'card.practiceNow': 'learn', 'card.watchVideo': 'video',
+        'ctrl.back': 'back', 'ctrl.reset': 'reset', 'ctrl.flip': 'flip', 'ctrl.hint': 'hint', 'ctrl.continueBot': 'bot',
+        'ctrl.clearMarks': 'trash', 'pr.newBotGame': 'plus', 'pr.again': 'reset', 'pr.takeBack': 'back',
+        'pr.continueAnyway': 'play', 'tc.bullet': 'bullet', 'tc.blitz': 'blitz', 'tc.rapid': 'clock',
+        'pz.hint': 'hint', 'pz.solution': 'eye', 'pz.retry': 'reset', 'pz.flip': 'flip', 'pz.next': 'next', 'pz.prev': 'back',
+        'pz.nextLevel': 'next', 'pz.resetLevel': 'trash', 'res.newGame': 'plus', 'res.close': 'eye',
+        'vid.load': 'video', 'vid.back': 'back', 'vid.next': 'next', 'tab.explain': 'learn', 'tab.practice': 'bot', 'tab.video': 'video',
+        'on.resign': 'flag', 'on.offerDraw': 'handshake', 'on.myProfile': 'user', 'on.ranking': 'trophy', 'on.archive': 'list',
+        'on.logout': 'logout', 'on.copy': 'copy', 'on.backLobby': 'back', 'on.profileBack': 'back', 'hub.allBots': 'bot',
+        'lb.more': 'trophy', 'cc.no': 'back'
+    };
+    function initButtonIcons() {
+        document.querySelectorAll('button[data-i18n], a[data-i18n]').forEach(el => {
+            const ico = BUTTON_ICONS[el.dataset.i18n];
+            if (ico && !el.dataset.ico) el.dataset.ico = ico;
+        });
+        const byId = { 'start-continue': 'learn', 'play-joker': 'play', 'test-skill': 'external' };
+        Object.entries(byId).forEach(([id, ico]) => { const el = $(id); if (el) el.dataset.ico = ico; });
     }
 
     function hideBubble() {
@@ -1713,6 +1842,7 @@
         refreshBoardUi();
         watchEngine(botEngine);
         if (isJoker()) setJokerState(playerColor === 'b' ? 'thinking' : 'juggling');
+        else botSay('hello', 5000);
         if (playerColor === 'b') botTurn();
         else updatePracticeText('fb.newGame', { bot: botName(botElo), color: () => t('color.w') });
     }
@@ -2327,7 +2457,7 @@
         // Unten steht immer die Seite, aus deren Sicht das Brett gezeigt wird.
         const bottomIsPlayer = orientation === playerColor;
         const youTxt = t('board.you', { color: you });
-        const oppTxt = t('board.opponent', { color: opp });
+        const oppTxt = isAiMode ? `${botName(botElo)} · ${opp}` : t('board.opponent', { color: opp });
         $('player-label').textContent = bottomIsPlayer ? youTxt : oppTxt;
         $('opponent-label').textContent = bottomIsPlayer ? oppTxt : youTxt;
         // Avatare in den Spielerleisten (Figur in der jeweiligen Farbe, chess_joker mit Narrenkappe)
@@ -2338,7 +2468,9 @@
             const joker = isOpp && isAiMode && isJoker();
             el.dataset.color = color;
             el.classList.toggle('pbar-joker', joker);
-            el.innerHTML = joker ? '<img src="assets/chess-joker.svg" alt="">' : pieceSvg(color, 'k');
+            const face = isOpp && isAiMode && !joker && window.JokerBots ? JokerBots.faceSvg(botElo) : '';
+            el.classList.toggle('pbar-face', !!face);
+            el.innerHTML = joker ? '<img src="assets/chess-joker.svg" alt="">' : face || pieceSvg(color, 'k');
         };
         setAv('avatar-bottom', bottomColor, !bottomIsPlayer);
         setAv('avatar-top', topColor, bottomIsPlayer);
@@ -2903,7 +3035,8 @@
         toggleDrawMode, clearAnnotations, openSettings, closeSettings,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
         resultNew, hideResult, playJoker, puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
-        openLegal, closeLegal, revokeYouTubeConsent, clearLocalData
+        openLegal, closeLegal, revokeYouTubeConsent, clearLocalData,
+        openPlayHub, closePlayHub, hubStart, hubGo
     });
 
     document.addEventListener('keydown', e => {
@@ -2911,6 +3044,7 @@
             closeRepoModal();
             closeSettings();
             closeLegal();
+            closePlayHub();
             $('promo-modal').classList.add('hidden');
         }
     });
@@ -2989,6 +3123,8 @@
     /** Alle dynamischen Texte in der neuen Sprache neu aufbauen – ohne die laufende Partie zu verändern. */
     function refreshLanguage() {
         buildStyleOptions();
+        hideBotBubble();
+        if (!$('play-hub').classList.contains('hidden')) renderHub();
         applyStaticI18n();
         renderLessonCard();
         renderLessonSelector();
@@ -3177,6 +3313,7 @@
     }
 
     function saveSettings() {
+        updateBotPickFace();
         try {
             localStorage.setItem(SETTINGS_KEY, JSON.stringify({ botElo, coachOn, coachElo }));
         } catch (e) { /* ignorieren */ }
@@ -3194,6 +3331,8 @@
         $('coach-on').checked = coachOn;
         botSel.addEventListener('change', () => {
             botElo = parseInt(botSel.value, 10);
+            hub.elo = botElo;
+            updateBotPickFace();
             saveSettings();
             if (isAiMode) showBotUi(offBook ? 'pr.modeOffBook' : undefined);
         });
@@ -3213,6 +3352,9 @@
     loadUiSettings();
     initUiSettings();
     initSettingsUi();
+    initPlayHub();
+    updateBotPickFace();
+    initButtonIcons();
     initAnnotationInput();
     $('total-count').textContent = LESSONS.length;
 
