@@ -110,7 +110,7 @@ Unter **Online** (`#online`) spielt man mit einem Konto (Anmeldung mit Google) g
 - Gegnersuche für Bullet (1 min), Blitz (3 min) und Rapid (10 min) oder Einladung eines Freundes per Link
 - Elo nach Stufen (Start 100; siehe `assets/elo.js`), Joker_checkmate-Rangliste (auch auf der Startseite), Profile mit Spielverlauf und Elo-Verlauf
 - Vorzüge (Premoves) wie auf chess.com – abschaltbar in den Einstellungen; Ergebnisfenster mit Elo-Änderung, das Brett bleibt stehen
-- Anti-Cheat-KI: prüft beendete Partien mit Stockfish, sperrt bei Engine-Hilfe 7 Tage, beim zweiten Mal dauerhaft (`tools/anticheat/`)
+- Konten lassen sich von Hand sperren (die automatische Anti-Cheat-KI in `tools/anticheat/` ist deaktiviert)
 - Remis anbieten, aufgeben, abbrechen (vor dem 2. Zug), Zeitüberschreitung
 - Chat mit 10 vorgegebenen Sätzen (kein freier Text – auch Kinder spielen mit)
 - Lernfortschritt (Lektionen und Lernaufgaben) wird auf allen Geräten synchronisiert

@@ -105,3 +105,7 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - Ergebnisfenster für Bots und Online, Brett bleibt stehen; Bot-Elo lokal (ungewertet nach Zurücknehmen/Lektion).
 - Profile: öffentliche beendete Partien (RLS), Spielverlauf, Elo-Verlauf aus white/black_elo + diff; Rangliste über View ohne gesperrte Konten.
 - Anti-Cheat: GitHub Action alle 15 min, Stockfish Tiefe 14, ACPL ≤ 12 und ≥ 85 % Bestzüge über ≥ 20 Züge (ohne Eröffnung, entschiedene und erzwungene Züge); Sperre 7 Tage / dauerhaft, Elo-Rückerstattung, Bericht in cheat_reports; Server verweigert gesperrten Konten neue Partien. Selbsttest in der CI. Recht auf menschliche Überprüfung in der Datenschutzerklärung.
+
+## 13. Anti-Cheat deaktiviert (Dezember 2026)
+
+Auf Wunsch abgeschaltet: geplante Action `anticheat.yml` und CI-Selbsttest entfernt, Hinweis in der Datenschutzerklärung gestrichen, Sperrtexte ohne Verweis auf die KI. Code und Tests in `tools/anticheat/` bleiben erhalten, werden aber nicht ausgeführt. Manuelle Sperren über `profiles.banned_until` / `ban_permanent` wirken weiterhin.
