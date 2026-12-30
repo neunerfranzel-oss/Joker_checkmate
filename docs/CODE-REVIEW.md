@@ -82,3 +82,9 @@ Geprüft wurde die aus Gemini exportierte Einzeldatei `chess_n9.html` (≈ 208 K
 - **Kontakt & Impressum:** privates, nicht-kommerzielles Projekt (keine Impressumspflicht nach UWG Art. 3 Abs. 1 lit. s, da kein Geschäftsverkehr), Haftungsausschluss, Hinweis auf fehlende Verbindung zu Chess.com, Lichess, YouTube, ChessPage1.
 - **Lizenzen:** GPLv3-Quellcode von Stockfish.js 18.0.8 liegt als ZIP bei (`vendor/stockfish/source/`), Cburnett-Figuren mit BSD-Lizenztext (`vendor/LICENSE-cburnett-pieces.txt`), Übersicht aller Komponenten auf der Website.
 - **Offen:** Betreiberangaben in `assets/site-config.js` (Name, E-Mail, Ort). Bis dahin Verweis auf GitHub-Konto und Issues.
+
+## 10. Lernaufgaben (Dezember 2026)
+
+- 200 Aufgaben aus der Lichess-Puzzle-Datenbank (CC0), je 20 pro Stufe nach Lichess-Wertung (Basics ≈ 470–635 bis Grossmeister ≈ 2750–2950), bevorzugt beliebte Aufgaben mit vielen Spielen und gemischten Motiven.
+- Ablauf: Gegnerzug, dann Lösung; jeder sofort mattsetzende Zug zählt ebenfalls als richtig. Fortschritt in `chess_n9_puzzles_v1` (localStorage, wird von „Lokale Daten löschen“ erfasst).
+- Tests: alle Züge legal, Matt-Aufgaben enden matt, durchschnittliche Wertung steigt je Stufe, Stufen und Motive in allen Sprachen übersetzt.

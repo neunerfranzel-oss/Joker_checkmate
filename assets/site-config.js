@@ -12,7 +12,7 @@ const SITE_CONFIG = {
     githubUser: 'neunerfranzel-oss',
     repoUrl: 'https://github.com/neunerfranzel-oss/Joker_checkmate',
     siteUrl: 'https://neunerfranzel-oss.github.io/Joker_checkmate/',
-    lastUpdated: '2026-12-15'
+    lastUpdated: '2026-12-30'
 };
 
 if (typeof module !== 'undefined') module.exports = { SITE_CONFIG };

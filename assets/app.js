@@ -309,18 +309,27 @@
     let currentView = 'start';
 
     /** Wechselt zwischen Startseite und Trainer (mit Browser-Verlauf über #start / #training). */
+    const VIEW_HASH = { start: '#start', trainer: '#training', puzzles: '#aufgaben' };
+
+    function viewFromHash() {
+        return Object.keys(VIEW_HASH).find(v => VIEW_HASH[v] === location.hash) || 'start';
+    }
+
     function showView(view, updateHash = true) {
-        currentView = view === 'trainer' ? 'trainer' : 'start';
+        currentView = VIEW_HASH[view] ? view : 'start';
         $('view-start').classList.toggle('hidden', currentView !== 'start');
         $('view-trainer').classList.toggle('hidden', currentView !== 'trainer');
+        $('view-puzzles').classList.toggle('hidden', currentView !== 'puzzles');
         $('nav-start').className = currentView === 'start' ? NAV_ACTIVE : NAV_IDLE;
-        if (currentView === 'start') {
+        $('nav-puzzles').className = currentView === 'puzzles' ? NAV_ACTIVE : NAV_IDLE;
+        if (currentView !== 'trainer') {
             $('nav-openings').className = NAV_IDLE;
             $('nav-gambits').className = NAV_IDLE;
             stopVideo();
-            renderStartPage();
         }
-        const hash = currentView === 'start' ? '#start' : '#training';
+        if (currentView === 'start') renderStartPage();
+        if (currentView === 'puzzles') openPuzzles();
+        const hash = VIEW_HASH[currentView];
         if (updateHash && location.hash !== hash) history.pushState(null, '', hash);
         window.scrollTo({ top: 0 });
     }
@@ -393,6 +402,8 @@
             });
         });
 
+        renderStartPuzzles();
+
         const sel = $('start-bot-elo');
         if (!sel.options.length && typeof BOT_ELOS !== 'undefined') {
             BOT_ELOS.forEach(elo => sel.add(new Option(botName(elo), elo)));
@@ -400,11 +411,411 @@
         if (sel.options.length) sel.value = String(botElo);
     }
 
+    /* ========================================================================
+     * 4c. LERNAUFGABEN (Puzzles, 10 Stufen à 20 Aufgaben)
+     * ===================================================================== */
+    // Daten: assets/puzzles.data.js (Lichess-Puzzle-Datenbank, CC0).
+    // Ablauf wie üblich bei Taktikaufgaben: Der 1. Zug gehört dem Gegner, danach
+    // spielt man die Lösung; Gegnerantworten kommen automatisch.
+    const PUZZLE_KEY = 'chess_n9_puzzles_v1';
+    const pzChess = new Chess();
+    let pzStarted = false;
+    let pzState = { level: 0, index: 0, done: {} };   // done[id] = 2 (ohne Hilfe) | 1 (mit Hilfe)
+    let pzMoves = [];
+    let pzStep = 0;            // Index des nächsten erwarteten Zuges in pzMoves
+    let pzPlayer = 'w';
+    let pzOrientation = 'w';
+    let pzSelected = null;
+    let pzHintSq = null;
+    let pzHelped = false;
+    let pzBusy = false;
+    let pzFinished = false;
+    let pzTimer = null;
+    let pzLast = null;         // { from, to }
+    let pzFeedback = { key: '', vars: null, tone: '' };
+
+    function loadPuzzleState() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(PUZZLE_KEY) || '{}');
+            pzState.done = raw.done && typeof raw.done === 'object' ? raw.done : {};
+            pzState.level = Number.isInteger(raw.level) && PUZZLE_LEVELS[raw.level] ? raw.level : 0;
+            pzState.index = Number.isInteger(raw.index) && raw.index >= 0 && raw.index < 20 ? raw.index : 0;
+        } catch (e) { /* ignorieren */ }
+    }
+
+    function savePuzzleState() {
+        try { localStorage.setItem(PUZZLE_KEY, JSON.stringify(pzState)); } catch (e) { /* ignorieren */ }
+    }
+
+    const pzLevel = () => PUZZLE_LEVELS[pzState.level];
+    const pzPuzzle = () => pzLevel().puzzles[pzState.index];
+    const levelSolved = lvl => lvl.puzzles.filter(p => pzState.done[p.id]).length;
+    const uciOf = m => m.from + m.to + (m.promotion || '');
+    const parseUci = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+
+    function openPuzzles() {
+        if (!pzStarted) {
+            pzStarted = true;
+            loadPuzzle(pzState.level, pzState.index);
+        } else {
+            renderPuzzleUi();
+        }
+    }
+
+    function firstOpenIndex(level) {
+        const i = PUZZLE_LEVELS[level].puzzles.findIndex(p => !pzState.done[p.id]);
+        return i < 0 ? 0 : i;
+    }
+
+    function openPuzzleLevel(level) {
+        showView('puzzles');
+        loadPuzzle(level, firstOpenIndex(level));
+    }
+
+    function loadPuzzle(level, index) {
+        clearTimeout(pzTimer);
+        pzState.level = level;
+        pzState.index = index;
+        savePuzzleState();
+        const p = pzPuzzle();
+        pzMoves = p.moves.split(' ');
+        pzChess.load(p.fen);
+        pzPlayer = pzChess.turn() === 'w' ? 'b' : 'w';   // Spieler ist die Seite NACH dem Gegnerzug
+        pzOrientation = pzPlayer;
+        pzStep = 0;
+        pzSelected = null;
+        pzHintSq = null;
+        pzHelped = false;
+        pzFinished = false;
+        pzLast = null;
+        pzBusy = true;
+        setPzFeedback('pz.opponent', null, '');
+        renderPuzzleUi();
+        pzTimer = setTimeout(() => {
+            playPuzzleMove(pzMoves[0]);
+            pzStep = 1;
+            pzBusy = false;
+            setPzFeedback(pzPlayer === 'w' ? 'pz.toMoveW' : 'pz.toMoveB', null, '');
+            renderPuzzleUi();
+        }, 600);
+    }
+
+    function playPuzzleMove(uci) {
+        const m = pzChess.move(parseUci(uci));
+        if (m) {
+            pzLast = { from: m.from, to: m.to };
+            playTone(m.captured ? 'capture' : 'move');
+        }
+        return m;
+    }
+
+    function setPzFeedback(key, vars, tone) {
+        pzFeedback = { key, vars, tone };
+        renderPzFeedback();
+    }
+
+    function renderPzFeedback() {
+        const box = $('pz-feedback');
+        if (!box) return;
+        box.textContent = pzFeedback.key ? t(pzFeedback.key, pzFeedback.vars || undefined) : '';
+        box.className = 'min-h-[3rem] rounded-md px-3 py-2 text-sm border ' + (
+            pzFeedback.tone === 'good' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-200' :
+            pzFeedback.tone === 'bad' ? 'bg-rose-500/10 border-rose-500/50 text-rose-200' :
+            'bg-ui-800 border-zinc-700/60 text-zinc-200');
+    }
+
+    function puzzleTryMove(from, to) {
+        if (pzBusy || pzFinished) return;
+        const piece = pzChess.get(from);
+        if (!piece || piece.color !== pzPlayer) return;
+        const expected = parseUci(pzMoves[pzStep]);
+        let promotion;
+        if (piece.type === 'p' && (to[1] === '8' || to[1] === '1')) {
+            promotion = expected.from === from && expected.to === to && expected.promotion ? expected.promotion : 'q';
+        }
+        const m = pzChess.move({ from, to, promotion });
+        pzSelected = null;
+        if (!m) { renderPuzzleBoard(); return; }
+        pzLast = { from: m.from, to: m.to };
+        pzHintSq = null;
+        // Richtig ist der Lösungszug – oder jeder andere Zug, der sofort mattsetzt.
+        const correct = uciOf(m) === pzMoves[pzStep] || pzChess.in_checkmate();
+        if (!correct) {
+            pzHelped = true;
+            playTone('wrong');
+            setPzFeedback('pz.wrong', null, 'bad');
+            pzBusy = true;
+            renderPuzzleBoard();
+            pzTimer = setTimeout(() => {
+                pzChess.undo();
+                const h = pzChess.history({ verbose: true });
+                const prev = h[h.length - 1];
+                pzLast = prev ? { from: prev.from, to: prev.to } : null;
+                pzBusy = false;
+                renderPuzzleBoard();
+            }, 700);
+            return;
+        }
+        playTone(m.captured ? 'capture' : 'move');
+        pzStep++;
+        if (pzStep >= pzMoves.length || pzChess.in_checkmate()) { puzzleSolved(); return; }
+        setPzFeedback('pz.correct', null, 'good');
+        pzBusy = true;
+        renderPuzzleBoard();
+        pzTimer = setTimeout(() => {
+            playPuzzleMove(pzMoves[pzStep]);
+            pzStep++;
+            pzBusy = false;
+            renderPuzzleBoard();
+        }, 500);
+    }
+
+    function puzzleSolved() {
+        pzFinished = true;
+        pzBusy = false;
+        const id = pzPuzzle().id;
+        const score = pzHelped ? 1 : 2;
+        pzState.done[id] = Math.max(pzState.done[id] || 0, score);
+        savePuzzleState();
+        playTone('done');
+        setPzFeedback(pzHelped ? 'pz.solvedHelp' : 'pz.solved', null, 'good');
+        renderPuzzleUi();
+    }
+
+    function puzzleHint() {
+        if (pzBusy || pzFinished || pzStep >= pzMoves.length) return;
+        pzHelped = true;
+        pzHintSq = pzMoves[pzStep].slice(0, 2);
+        setPzFeedback('pz.hintText', null, '');
+        renderPuzzleBoard();
+    }
+
+    function puzzleShowSolution() {
+        if (pzFinished) return;
+        clearTimeout(pzTimer);
+        pzHelped = true;
+        pzBusy = true;
+        pzSelected = null;
+        pzHintSq = null;
+        const sanList = [];
+        const step = () => {
+            if (pzStep >= pzMoves.length) {
+                pzFinished = true;
+                pzBusy = false;
+                const id = pzPuzzle().id;
+                pzState.done[id] = Math.max(pzState.done[id] || 0, 1);
+                savePuzzleState();
+                setPzFeedback('pz.solutionText', { moves: () => sanList.join(' ') }, '');
+                renderPuzzleUi();
+                return;
+            }
+            const m = playPuzzleMove(pzMoves[pzStep]);
+            if (m) sanList.push(toDeSan(m.san));
+            pzStep++;
+            renderPuzzleBoard();
+            pzTimer = setTimeout(step, 750);
+        };
+        step();
+    }
+
+    function puzzleRetry() { loadPuzzle(pzState.level, pzState.index); }
+
+    function puzzleFlip() {
+        pzOrientation = pzOrientation === 'w' ? 'b' : 'w';
+        renderPuzzleBoard();
+    }
+
+    function puzzleStep(dir) {
+        let level = pzState.level;
+        let index = pzState.index + dir;
+        if (index >= 20) { index = 0; level = Math.min(level + 1, PUZZLE_LEVELS.length - 1); }
+        if (index < 0) { index = level > 0 ? 19 : 0; level = Math.max(level - 1, 0); }
+        loadPuzzle(level, index);
+    }
+
+    function puzzleNextLevel() {
+        const level = Math.min(pzState.level + 1, PUZZLE_LEVELS.length - 1);
+        loadPuzzle(level, firstOpenIndex(level));
+    }
+
+    function puzzleResetLevel() {
+        pzLevel().puzzles.forEach(p => { delete pzState.done[p.id]; });
+        savePuzzleState();
+        loadPuzzle(pzState.level, 0);
+    }
+
+    function onPuzzleSquareClick(sq) {
+        if (pzBusy || pzFinished) return;
+        const piece = pzChess.get(sq);
+        if (pzSelected && pzSelected !== sq) {
+            if (piece && piece.color === pzPlayer) { pzSelected = sq; renderPuzzleBoard(); return; }
+            puzzleTryMove(pzSelected, sq);
+            return;
+        }
+        pzSelected = pzSelected === sq ? null : (piece && piece.color === pzPlayer ? sq : null);
+        renderPuzzleBoard();
+    }
+
+    function renderPuzzleBoard() {
+        const grid = $('pz-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        const matrix = pzChess.board();
+        const turn = pzChess.turn();
+        const inCheck = pzChess.in_check();
+        const targets = pzSelected ? pzChess.moves({ square: pzSelected, verbose: true }) : [];
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+        const dRanks = pzOrientation === 'w' ? ranks : [...ranks].reverse();
+        const dFiles = pzOrientation === 'w' ? files : [...files].reverse();
+        dRanks.forEach((r, rIdx) => {
+            dFiles.forEach((f, fIdx) => {
+                const sq = f + r;
+                const row = 8 - parseInt(r, 10);
+                const col = files.indexOf(f);
+                const cell = document.createElement('div');
+                cell.className = `sq ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
+                cell.dataset.square = sq;
+                if (pzSelected === sq || pzHintSq === sq) cell.classList.add('selected');
+                if (pzLast && (pzLast.from === sq || pzLast.to === sq)) cell.classList.add('last-move');
+                const piece = matrix[row][col];
+                if (piece && piece.type === 'k' && piece.color === turn && inCheck) cell.classList.add('in-check');
+                if (fIdx === 0) {
+                    const l = document.createElement('span');
+                    l.className = 'coord-rank';
+                    l.textContent = r;
+                    cell.appendChild(l);
+                }
+                if (rIdx === 7) {
+                    const l = document.createElement('span');
+                    l.className = 'coord-file';
+                    l.textContent = f;
+                    cell.appendChild(l);
+                }
+                if (targets.some(m => m.to === sq)) {
+                    const mk = document.createElement('div');
+                    mk.className = piece ? 'legal-ring' : 'legal-dot';
+                    cell.appendChild(mk);
+                }
+                if (piece) {
+                    const pEl = document.createElement('div');
+                    pEl.className = `piece-img piece-${piece.color}`;
+                    pEl.innerHTML = pieceSvg(piece.color, piece.type);
+                    pEl.draggable = piece.color === pzPlayer;
+                    pEl.addEventListener('dragstart', e => {
+                        if (pzBusy || pzFinished || piece.color !== pzPlayer) { e.preventDefault(); return; }
+                        e.dataTransfer.setData('text/plain', sq);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setTimeout(() => { pzSelected = sq; renderPuzzleBoard(); }, 0);
+                    });
+                    cell.appendChild(pEl);
+                }
+                cell.addEventListener('dragover', e => e.preventDefault());
+                cell.addEventListener('drop', e => {
+                    e.preventDefault();
+                    const fromSq = e.dataTransfer.getData('text/plain');
+                    if (fromSq && fromSq !== sq) puzzleTryMove(fromSq, sq);
+                });
+                cell.addEventListener('click', () => onPuzzleSquareClick(sq));
+                grid.appendChild(cell);
+            });
+        });
+        $('pz-turn').textContent = t(pzPlayer === 'w' ? 'pz.toMoveW' : 'pz.toMoveB');
+    }
+
+    function renderPuzzleUi() {
+        if (!$('view-puzzles')) return;
+        const lvl = pzLevel();
+        const p = pzPuzzle();
+        $('pz-level-name').textContent = t('lvl.' + lvl.id);
+        $('pz-level-elo').textContent = t('pz.eloRange', { elo: lvl.elo });
+        $('pz-number').textContent = t('pz.puzzleOf', { n: pzState.index + 1, total: lvl.puzzles.length });
+        $('pz-rating').textContent = t('pz.rating', { r: p.rating });
+        const themes = p.themes.split(' ');
+        const mate = themes.find(x => /^mateIn\d$/.test(x));
+        $('pz-mate').classList.toggle('hidden', !mate);
+        if (mate) $('pz-mate').textContent = t('pz.mateIn', { n: mate.slice(-1) });
+
+        const tbox = $('pz-themes');
+        tbox.innerHTML = '';
+        if (!pzFinished) {
+            tbox.textContent = t('pz.themesHidden');
+        } else {
+            themes.filter(x => I18N.STRINGS.de['th.' + x]).forEach(x => {
+                const chip = document.createElement('span');
+                chip.className = 'px-2 py-0.5 rounded-full bg-ui-800 border border-zinc-700/60 text-zinc-300';
+                chip.textContent = t('th.' + x);
+                tbox.appendChild(chip);
+            });
+        }
+
+        const nums = $('pz-grid-nums');
+        nums.innerHTML = '';
+        lvl.puzzles.forEach((q, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            const st = pzState.done[q.id] || 0;
+            b.textContent = st === 2 ? '★' : st === 1 ? '✓' : String(i + 1);
+            b.title = t('pz.puzzleOf', { n: i + 1, total: lvl.puzzles.length });
+            b.setAttribute('aria-label', b.title);
+            if (i === pzState.index) b.setAttribute('aria-current', 'true');
+            b.className = 'h-8 rounded text-xs font-bold border transition ' + (i === pzState.index
+                ? 'bg-accent text-ui-900 border-accent'
+                : st ? 'bg-accent/15 border-accent/50 text-white hover:bg-accent/25'
+                    : 'bg-ui-800 border-zinc-700/60 text-zinc-300 hover:bg-ui-700');
+            b.onclick = () => loadPuzzle(pzState.level, i);
+            nums.appendChild(b);
+        });
+
+        const lbox = $('pz-levels');
+        lbox.innerHTML = '';
+        PUZZLE_LEVELS.forEach((l, i) => {
+            const n = levelSolved(l);
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'w-full text-left px-3 py-2 rounded-md border transition ' + (i === pzState.level
+                ? 'bg-accent/15 border-accent/60' : 'bg-ui-800 border-zinc-700/60 hover:bg-ui-700');
+            if (i === pzState.level) b.setAttribute('aria-current', 'true');
+            b.innerHTML = `<div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold text-white"></span>` +
+                `<span class="text-[11px] text-zinc-400"></span></div>` +
+                `<div class="mt-1 h-1.5 rounded bg-ui-700 overflow-hidden"><div class="h-full bg-accent" style="width:${n * 5}%"></div></div>`;
+            b.querySelector('span').textContent = `${i + 1}. ${t('lvl.' + l.id)}`;
+            b.querySelectorAll('span')[1].textContent = `${t('pz.eloRange', { elo: l.elo })} · ${n}/${l.puzzles.length}`;
+            b.onclick = () => loadPuzzle(i, firstOpenIndex(i));
+            lbox.appendChild(b);
+        });
+
+        $('pz-level-done').classList.toggle('hidden',
+            !(levelSolved(lvl) === lvl.puzzles.length && pzState.level < PUZZLE_LEVELS.length - 1 && pzFinished));
+        $('pz-hint-btn').disabled = pzFinished;
+        $('pz-solution-btn').disabled = pzFinished;
+        renderPzFeedback();
+        renderPuzzleBoard();
+    }
+
+    function renderStartPuzzles() {
+        const box = $('start-list-puzzles');
+        if (!box || typeof PUZZLE_LEVELS === 'undefined') return;
+        box.innerHTML = '';
+        PUZZLE_LEVELS.forEach((l, i) => {
+            const n = levelSolved(l);
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'text-left px-3 py-2 rounded-md border transition ' + (n === l.puzzles.length
+                ? 'bg-accent/15 border-accent/60' : 'bg-ui-800 border-zinc-700/60 hover:bg-ui-700');
+            b.innerHTML = '<div class="text-xs font-semibold text-white"></div><div class="text-[11px] text-zinc-400"></div>';
+            b.firstChild.textContent = `${i + 1}. ${t('lvl.' + l.id)}`;
+            b.lastChild.textContent = `${t('pz.eloRange', { elo: l.elo })} · ${n}/${l.puzzles.length}`;
+            b.onclick = () => openPuzzleLevel(i);
+            box.appendChild(b);
+        });
+    }
+
     window.addEventListener('popstate', () => {
         const legal = legalFromHash();
         if (legal) { openLegal(legal, false); return; }
         closeLegal();
-        showView(location.hash === '#training' ? 'trainer' : 'start', false);
+        showView(viewFromHash(), false);
     });
 
     /* ========================================================================
@@ -1861,7 +2272,7 @@
         legalSection = null;
         $('legal-modal').classList.add('hidden');
         if (Object.values(LEGAL_HASH).includes(location.hash)) {
-            history.replaceState(null, '', currentView === 'trainer' ? '#training' : '#start');
+            history.replaceState(null, '', VIEW_HASH[currentView] || '#start');
         }
     }
 
@@ -1940,6 +2351,7 @@
         showView, goToMode, continueLearning, startQuickGame,
         toggleDrawMode, clearAnnotations, openSettings, closeSettings,
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
+        puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
         openLegal, closeLegal, revokeYouTubeConsent, clearLocalData
     });
 
@@ -2036,6 +2448,7 @@
         updateCoachHint();
         renderStartPage();
         renderLegal();
+        if (pzStarted) renderPuzzleUi();
         setEngineStatus(engineStatusKey);
         $('btn-video-play').textContent = t(vidPlaying ? 'vid.pause' : 'vid.play');
         $('move-badge').textContent = t(lastBadge.key);
@@ -2082,7 +2495,7 @@
 
     /** Brett- und Figuren-Design auf alle Bretter (Haupt-, Video-Brett, Umwandlung) anwenden. */
     function applyBoardAndPieces() {
-        [$('board-box'), document.querySelector('.video-board-box')].forEach(el => {
+        [$('board-box'), $('pz-board-box'), document.querySelector('.video-board-box')].forEach(el => {
             if (!el) return;
             if (uiBoard === 'theme') el.removeAttribute('data-board'); else el.dataset.board = uiBoard;
             if (uiPieces === 'classic') el.removeAttribute('data-pieces'); else el.dataset.pieces = uiPieces;
@@ -2244,7 +2657,8 @@
         if (LESSONS.some(l => l.id === last)) initialLesson = last;
     } catch (e) { /* ignorieren */ }
     loadLesson(initialLesson, false);
+    loadPuzzleState();
     const initialLegal = legalFromHash();
-    showView(location.hash === '#training' ? 'trainer' : 'start', false);
+    showView(viewFromHash(), false);
     if (initialLegal) openLegal(initialLegal, false);
 })();

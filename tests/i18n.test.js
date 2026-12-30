@@ -37,7 +37,7 @@ test('alle in index.html und app.js verwendeten Schlüssel existieren', () => {
     for (const m of js.matchAll(/\bt\('([a-z][\w.]+)'/g)) keys.add(m[1]);
     for (const m of js.matchAll(/(?:updatePracticeText|setMoveBadge|showCoachAlert|showBotUi|setEngineStatus)\('([a-z][\w.]+)'/g)) keys.add(m[1]);
     for (const m of js.matchAll(/label: '([a-z][\w.]+)'/g)) keys.add(m[1]);
-    const missing = [...keys].filter(k => !(k in de));
+    const missing = [...keys].filter(k => !k.endsWith('.') && !(k in de));   // 'lvl.' + id usw. sind dynamische Präfixe
     assert.deepEqual(missing, []);
 });
 

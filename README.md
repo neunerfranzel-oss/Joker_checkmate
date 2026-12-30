@@ -53,6 +53,7 @@ assets/
   lessons.i18n.js       Übersetzte Lektionstexte (Englisch, Dänisch)
   lessons.js            Lektionsdatenbank – hier neue Eröffnungen ergänzen
   engine.js             Anbindung an Stockfish (UCI über Web Worker)
+  puzzles.data.js       200 Lernaufgaben in 10 Stufen (Lichess, CC0)
   legal.js              Datenschutz, Kontakt/Impressum, Lizenzen (de, en, da)
   site-config.js        Betreiberangaben (Name, E-Mail, Ort) – hier ausfüllen
   pieces.js             SVG-Schachfiguren
@@ -100,6 +101,22 @@ Zugeordnet sind nur Videos, die die jeweilige Eröffnung nachweislich behandeln 
 ## Gestaltung und Abgrenzung
 
 Joker_checkmate.com verwendet eine eigene Gestaltung (vier Farbdesigns Pink/Grün/Blau/Rot mit passender Oberfläche, eigene Pfeil- und Markierungsdarstellung) und eigenen Programmcode für Brett, Pfeile und Coach. Es werden keine Grafiken, Icons, Sounds oder Bibliotheken anderer Schachplattformen verwendet. Funktionen wie Pfeile, Feldmarkierungen, Bots oder Zugbewertungen sind allgemein übliche Schachfunktionen.
+
+## Lernaufgaben
+
+Über **Lernaufgaben** (Navigation, Startseite oder `#aufgaben`) gibt es 10 Stufen mit je 20 Taktikaufgaben, sortiert nach Schwierigkeit:
+
+| Stufe | Elo | Stufe | Elo |
+|---|---|---|---|
+| 1. Basics | 100–500 | 6. Meister | ≈ 2200+ |
+| 2. Beginner | 600–900 | 7. FIDE-Meister | ≈ 2300+ |
+| 3. Anfänger | 1000–1500 | 8. Woman Grandmaster | ≈ 2350+ |
+| 4. Fortgeschritten | 1600–2000 | 9. Internationaler Meister | ≈ 2400+ |
+| 5. Fortgeschritten 2 | 2100–2200 | 10. Grossmeister | ≈ 2500+ |
+
+Der Gegner macht den ersten Zug, danach findet man die Lösung; Gegenzüge kommen automatisch. Falsche Züge werden zurückgenommen, dazu gibt es Tipp, Lösung und Motive (Gabel, Fesselung, Grundreihenmatt …). Der Fortschritt (★ ohne Hilfe, ✓ mit Hilfe) wird lokal gespeichert.
+
+Die Aufgaben stammen aus der [Lichess-Puzzle-Datenbank](https://database.lichess.org/#puzzles) (CC0, gemeinfrei) und sind nach deren Aufgabenwertung den Stufen zugeordnet (`assets/puzzles.data.js`). Jede Aufgabe wird von `tests/puzzles.test.js` gegen die Schachregeln geprüft.
 
 ## Rechtliches und Datenschutz
 
