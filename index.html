@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261230j">
-    <link rel="stylesheet" href="assets/app.css?v=20261230j">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261231a">
+    <link rel="stylesheet" href="assets/app.css?v=20261231a">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -34,6 +34,17 @@
     <noscript><p class="p-4 text-center text-sm">Joker_checkmate.com benötigt JavaScript. · Joker_checkmate.com requires JavaScript.</p></noscript>
 
     <!-- Ergebnisfenster (Partieende) – das Brett bleibt dahinter sichtbar -->
+    <!-- Account: Anmelden / Konto -->
+    <div id="account-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="acc-title" onclick="if(event.target===this)closeAccount()">
+        <div class="bg-ui-900 border border-zinc-700/70 rounded-2xl w-full max-w-sm shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-3 border-b border-zinc-700/60">
+                <h2 id="acc-title" class="text-lg font-extrabold text-white" data-i18n="acc.title">Account</h2>
+                <button type="button" onclick="closeAccount()" class="hub-close" data-i18n-aria="modal.close" aria-label="Schliessen">✕</button>
+            </div>
+            <div id="acc-body" class="p-5 space-y-4"></div>
+        </div>
+    </div>
+
     <!-- Spielen: alles an einem Ort (Bots, chess_joker, Coach, Lernen, Aufgaben, Online) -->
     <div id="play-hub" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="hub-title" onclick="if(event.target===this)closePlayHub()">
         <div class="hub-panel bg-ui-900 border border-zinc-700/70 w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl">
@@ -136,6 +147,7 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3 text-sm">
+                <button id="account-btn" type="button" onclick="openAccount()" aria-haspopup="dialog" class="account-btn" data-ico="user"><span id="account-btn-label">Account</span></button>
                 <button type="button" onclick="openRepoModal()" class="px-3 py-1.5 rounded-md bg-ui-800 hover:bg-ui-700 text-zinc-200 text-xs font-semibold border border-zinc-700/60 transition" data-i18n="nav.info">
                     Info
                 </button>
@@ -1010,20 +1022,20 @@
     </footer>
 
 
-<script src="vendor/chess.js?v=20261230j"></script>
-<script src="assets/pieces.js?v=20261230j"></script>
-<script src="assets/i18n.js?v=20261230j"></script>
-<script src="assets/lessons.js?v=20261230j"></script>
-<script src="assets/lessons.i18n.js?v=20261230j"></script>
-<script src="assets/site-config.js?v=20261230j"></script>
-<script src="assets/legal.js?v=20261230j"></script>
-<script src="assets/puzzles.data.js?v=20261230j"></script>
-    <script src="assets/bots.js?v=20261230j"></script>
-    <script src="assets/elo.js?v=20261230j"></script>
-<script src="assets/premove.js?v=20261230j"></script>
-<script src="vendor/supabase/supabase.js?v=20261230j"></script>
-<script src="assets/online.js?v=20261230j"></script>
-<script src="assets/engine.js?v=20261230j"></script>
-<script src="assets/app.js?v=20261230j"></script>
+<script src="vendor/chess.js?v=20261231a"></script>
+<script src="assets/pieces.js?v=20261231a"></script>
+<script src="assets/i18n.js?v=20261231a"></script>
+<script src="assets/lessons.js?v=20261231a"></script>
+<script src="assets/lessons.i18n.js?v=20261231a"></script>
+<script src="assets/site-config.js?v=20261231a"></script>
+<script src="assets/legal.js?v=20261231a"></script>
+<script src="assets/puzzles.data.js?v=20261231a"></script>
+    <script src="assets/bots.js?v=20261231a"></script>
+    <script src="assets/elo.js?v=20261231a"></script>
+<script src="assets/premove.js?v=20261231a"></script>
+<script src="vendor/supabase/supabase.js?v=20261231a"></script>
+<script src="assets/online.js?v=20261231a"></script>
+<script src="assets/engine.js?v=20261231a"></script>
+<script src="assets/app.js?v=20261231a"></script>
 </body>
 </html>

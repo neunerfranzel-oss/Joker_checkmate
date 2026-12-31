@@ -1273,7 +1273,7 @@
     }
 
     function renderMyElo() {
-        document.querySelectorAll('.my-elo').forEach(el => { el.textContent = t('myElo', { elo: myElo.elo }); });
+        document.querySelectorAll('.my-elo').forEach(el => { el.textContent = t('botsUnrated'); });
     }
 
     /** Partie gegen Bot beendet: Elo anpassen (falls gewertet) und Ergebnisfenster zeigen. */
@@ -1416,6 +1416,52 @@
         clearTimeout(bubbleTimer);
         bubbleTimer = setTimeout(hideBubble, ms);
     }
+
+    /* ---------- Account-Fenster: Anmelden / Konto ---------- */
+    function renderAccount() {
+        const st = window.JCOnline ? JCOnline.accountState() : { configured: false };
+        const box = $('acc-body');
+        const name = st.loggedIn && st.name ? st.name : null;
+        $('account-btn-label').textContent = name || t('acc.title');
+        if (!box) return;
+        if (!st.configured) {
+            box.innerHTML = `<p class="text-sm text-zinc-300"></p><button type="button" class="acc-google" disabled></button>`;
+            box.querySelector('p').textContent = t('acc.notReady');
+            box.querySelector('button').textContent = t('acc.google');
+        } else if (!st.loggedIn) {
+            box.innerHTML = `<p class="text-sm text-zinc-300"></p><button type="button" class="acc-google"></button><p class="text-xs text-zinc-500"></p>`;
+            const [p1, p2] = box.querySelectorAll('p');
+            p1.textContent = t('acc.intro');
+            p2.textContent = t('acc.privacy');
+            const btn = box.querySelector('button');
+            btn.textContent = t('acc.google');
+            btn.onclick = () => { closeAccount(); showView('online'); JCOnline.login(); };
+        } else {
+            box.innerHTML = `<div class="acc-me"><span class="acc-avatar"></span><span class="flex flex-col"><span class="acc-name"></span><span class="acc-elo"></span></span></div>
+                <div class="grid grid-cols-2 gap-2"><button type="button" data-a="profile" class="px-3 py-2 rounded-md bg-ui-700 hover:bg-ui-600 text-white text-sm font-semibold"></button><button type="button" data-a="online" class="px-3 py-2 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-sm font-bold"></button></div>
+                <button type="button" data-a="logout" class="w-full px-3 py-2 rounded-md bg-ui-800 hover:bg-ui-700 text-zinc-300 text-sm font-semibold"></button>`;
+            box.querySelector('.acc-avatar').textContent = (st.name || '?').slice(0, 1).toUpperCase();
+            box.querySelector('.acc-name').textContent = st.name || t('acc.noName');
+            box.querySelector('.acc-elo').textContent = st.elo != null ? t('on.elo', { elo: st.elo }) : '';
+            const labels = { profile: ['on.myProfile', 'user'], online: ['hub.online', 'online'], logout: ['on.logout', 'logout'] };
+            box.querySelectorAll('button[data-a]').forEach(b => {
+                const [key, ico] = labels[b.dataset.a];
+                b.textContent = t(key);
+                b.dataset.ico = ico;
+                b.onclick = () => {
+                    closeAccount();
+                    if (b.dataset.a === 'logout') JCOnline.logout();
+                    else { showView('online'); if (b.dataset.a === 'profile') setTimeout(() => JCOnline.myProfile(), 300); }
+                };
+            });
+        }
+    }
+    function openAccount() {
+        if (window.JCOnline) JCOnline.start();
+        renderAccount();
+        $('account-modal').classList.remove('hidden');
+    }
+    function closeAccount() { $('account-modal').classList.add('hidden'); }
 
     /* ---------- Sprechblase der Bot-Charaktere (bots.js) ---------- */
     let botBubbleTimer = null;
@@ -1823,7 +1869,7 @@
         clearPending();
         clearClock();
         hideResult();
-        ratedGame = true;
+        ratedGame = false;   // Partien gegen Bots sind nie gewertet – Elo gibt es nur online
         chess.reset();
         isAiMode = true;
         offBook = false;
@@ -2999,6 +3045,7 @@
         t, pieceSvg, playTone, toDeSan, showView, showResult, hideResult,
         premovesEnabled: () => uiPremoves,
         jokerPrediction: () => (ponder ? ponder.uci : null),   // für Tests: erwarteter Zug
+        accountChanged: renderAccount,
         getMyElo: () => ({ ...myElo }),
         getProgress() {
             return { learned: [...learnedSet], puzzles: { ...pzState.done }, botElo: { ...myElo } };
@@ -3036,7 +3083,7 @@
         toggleVideoPlay, stepVideo, loadYouTubeEmbed, loadLocalVideo,
         resultNew, hideResult, playJoker, puzzleHint, puzzleShowSolution, puzzleRetry, puzzleFlip, puzzleStep, puzzleNextLevel, puzzleResetLevel,
         openLegal, closeLegal, revokeYouTubeConsent, clearLocalData,
-        openPlayHub, closePlayHub, hubStart, hubGo
+        openPlayHub, closePlayHub, hubStart, hubGo, openAccount, closeAccount
     });
 
     document.addEventListener('keydown', e => {
@@ -3045,6 +3092,7 @@
             closeSettings();
             closeLegal();
             closePlayHub();
+            closeAccount();
             $('promo-modal').classList.add('hidden');
         }
     });
@@ -3124,6 +3172,7 @@
     function refreshLanguage() {
         buildStyleOptions();
         hideBotBubble();
+        renderAccount();
         if (!$('play-hub').classList.contains('hidden')) renderHub();
         applyStaticI18n();
         renderLessonCard();
@@ -3353,6 +3402,7 @@
     initUiSettings();
     initSettingsUi();
     initPlayHub();
+    renderAccount();
     updateBotPickFace();
     initButtonIcons();
     initAnnotationInput();

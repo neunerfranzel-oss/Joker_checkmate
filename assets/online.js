@@ -92,6 +92,7 @@
         $('on-invite').classList.toggle('hidden', next !== 'invite');
         $('on-seek-buttons').classList.toggle('hidden', next === 'searching' || next === 'invite');
         render();
+        accountChanged();
     }
 
     /* ------------------------------------------------------------------ Start */
@@ -121,9 +122,12 @@
         await afterLogin();
     }
 
+    function accountChanged() { if (window.JC && window.JC.accountChanged) window.JC.accountChanged(); }
+
     async function afterLogin() {
-        if (!session) { profile = null; show('login'); loadRanking(); return; }
+        if (!session) { profile = null; show('login'); loadRanking(); accountChanged(); return; }
         await loadProfile();
+        accountChanged();
         if (!profile) { setStatus('on.errProfile', null, 'bad'); show('login'); return; }
         syncProgress();
         if (!profile.username_set) { show('name'); return; }
@@ -935,6 +939,13 @@
         },
         refresh() { if (started) render(); },
         progressChanged,
+        start() { if (!started) init(); },
+        accountState: () => ({
+            configured,
+            loggedIn: !!session,
+            name: profile && profile.username_set ? profile.username : null,
+            elo: profile ? profile.elo : null
+        }),
         login, logout, saveName, deleteAccount, seek, invite, copyInvite, cancelWait,
         resign: () => gameAction('resign'),
         abort: () => gameAction('abort'),

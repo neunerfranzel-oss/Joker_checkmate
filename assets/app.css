@@ -778,3 +778,19 @@ a.cc-btn[data-ico]::before { margin-right: .3em; }
 
 .hub-tile { border-radius: 16px !important; }
 @media (max-width: 1023px) { #nav-play { order: 3; } #nav-gambits, #nav-puzzles, #nav-online { order: 4; } }
+
+/* --- Account-Knopf und -Fenster --- */
+.account-btn { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 9999px; background: rgb(var(--c-accent)); color: rgb(var(--c-ui-900));
+    font-weight: 800; font-size: .8rem; max-width: 150px; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .25) !important; }
+.account-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 14px; border-radius: 9999px;
+    background: #fff; color: #1f1f1f; font-weight: 700; box-shadow: inset 0 -4px 0 rgb(0 0 0 / .15) !important; }
+.acc-google::before { content: 'G'; display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 9999px;
+    background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); color: #fff; font-weight: 900; font-size: 13px; }
+.acc-google:disabled { opacity: .45; cursor: not-allowed; }
+.acc-me { display: flex; align-items: center; gap: 12px; }
+.acc-avatar { width: 52px; height: 52px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 900;
+    background: rgb(var(--c-accent)); color: rgb(var(--c-ui-900)); }
+.acc-name { font-weight: 800; color: #fff; font-size: 1.05rem; }
+.acc-elo { font-size: .8rem; color: #a1a1aa; }
+@media (min-width: 1024px) { #account-btn { order: -1; width: 100%; justify-content: center; max-width: none; padding: 9px 12px; font-size: .9rem; } }
