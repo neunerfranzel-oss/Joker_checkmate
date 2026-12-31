@@ -198,9 +198,25 @@ export function ratingChanges(result, white, black) {
 
 /** Spielernamen: 3–20 Zeichen, Buchstaben, Ziffern, Unterstrich; einfache Sperrliste. */
 const BLOCKED = ['admin', 'moderator', 'support', 'fuck', 'shit', 'nazi', 'hitler', 'sex', 'porn', 'arsch', 'fick', 'hure', 'nutte', 'wichser', 'fotze', 'nigg', 'schwuchtel'];
+/**
+ * Vergleichsschlüssel für Spielernamen: Gross/Klein, Unterstriche und typische
+ * Ersatzziffern (0→o, 1→l, 3→e, 4→a, 5→s) zählen nicht. So sind „Joker_Checkmate“,
+ * „jokercheckmate“ oder „J0ker_checkmate“ alle derselbe Name und nur einmal vergebbar.
+ * Muss mit der Spalte profiles.username_key in schema.sql übereinstimmen.
+ */
+export function usernameKey(name) {
+    const map = { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's' };
+    return String(name).toLowerCase().replace(/_/g, '').replace(/[01345]/g, d => map[d]);
+}
+
+/** Namen, die niemand wählen kann (Verwechslung mit Bots/Betrieb). */
+export const RESERVED_KEYS = ['chessjoker', 'admin', 'administrator', 'moderator', 'mod', 'support', 'system', 'official', 'offiziell']
+    .map(usernameKey);
+
 export function validUsername(name) {
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(name)) return false;
     const low = name.toLowerCase();
+    if (RESERVED_KEYS.includes(usernameKey(name))) return false;
     return !BLOCKED.some(w => low.includes(w));
 }
 

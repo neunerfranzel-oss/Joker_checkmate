@@ -7,8 +7,8 @@
     <meta name="description" content="Joker_checkmate.com – Schach-Eröffnungen und Gambits interaktiv lernen: Erklärung, geführtes Üben, animierte Zugfolgen, Bots von 100 bis 3000 Elo und ein Coach.">
     <title>Joker_checkmate.com — Eröffnungen &amp; Gambits lernen</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="assets/tailwind.css?v=20261231b">
-    <link rel="stylesheet" href="assets/app.css?v=20261231b">
+    <link rel="stylesheet" href="assets/tailwind.css?v=20261231c">
+    <link rel="stylesheet" href="assets/app.css?v=20261231c">
     <script>
         // Design früh setzen, damit beim Laden nichts aufblitzt.
         try {
@@ -496,6 +496,15 @@
             <h2 class="text-lg font-bold text-white" data-i18n="on.nameTitle">Wähle deinen Spielernamen</h2>
             <p class="text-sm text-zinc-300" data-i18n="on.nameText">Dieser Name ist für andere sichtbar.</p>
             <input id="on-name-input" maxlength="20" autocomplete="off" required pattern="[A-Za-z0-9_]{3,20}" class="w-full bg-ui-800 border border-zinc-700 text-zinc-100 rounded px-3 py-2" data-i18n-placeholder="on.namePlaceholder" placeholder="z. B. Springerkönig_7">
+            <ul class="text-xs text-zinc-400 list-disc list-inside space-y-0.5">
+                <li data-i18n="on.nameRule1">3–20 Zeichen: Buchstaben, Ziffern und _</li>
+                <li data-i18n="on.nameRule2">Jeder Name nur einmal – auch fast gleiche Varianten sind gesperrt</li>
+                <li data-i18n="on.nameRule3">Keine Beleidigungen, keine fremden Namen, kein echter voller Name</li>
+            </ul>
+            <label class="flex items-start gap-2 text-sm text-zinc-300">
+                <input type="checkbox" required class="mt-1 accent-[rgb(var(--c-accent))]">
+                <span><span data-i18n="on.nameAgree">Ich halte mich an die</span> <a href="#namensrichtlinie" onclick="openLegal('names'); return false;" class="text-accent underline" data-i18n="foot.names">Namensrichtlinie</a></span>
+            </label>
             <button type="submit" class="px-5 py-2.5 rounded-md bg-accent hover:bg-accent-dark text-ui-900 text-sm font-bold" data-i18n="on.nameSave">Speichern</button>
         </form>
 
@@ -1019,23 +1028,24 @@
         <a href="#datenschutz" onclick="openLegal('privacy'); return false;" class="text-zinc-400 hover:text-white underline" data-i18n="foot.privacy">Datenschutz</a>
         <a href="#impressum" onclick="openLegal('imprint'); return false;" class="text-zinc-400 hover:text-white underline" data-i18n="foot.imprint">Kontakt &amp; Impressum</a>
         <a href="#lizenzen" onclick="openLegal('licenses'); return false;" class="text-zinc-400 hover:text-white underline" data-i18n="foot.licenses">Lizenzen &amp; Quellen</a>
+        <a href="#namensrichtlinie" onclick="openLegal('names'); return false;" class="text-zinc-400 hover:text-white underline" data-i18n="foot.names">Namensrichtlinie</a>
     </footer>
 
 
-<script src="vendor/chess.js?v=20261231b"></script>
-<script src="assets/pieces.js?v=20261231b"></script>
-<script src="assets/i18n.js?v=20261231b"></script>
-<script src="assets/lessons.js?v=20261231b"></script>
-<script src="assets/lessons.i18n.js?v=20261231b"></script>
-<script src="assets/site-config.js?v=20261231b"></script>
-<script src="assets/legal.js?v=20261231b"></script>
-<script src="assets/puzzles.data.js?v=20261231b"></script>
-    <script src="assets/bots.js?v=20261231b"></script>
-    <script src="assets/elo.js?v=20261231b"></script>
-<script src="assets/premove.js?v=20261231b"></script>
-<script src="vendor/supabase/supabase.js?v=20261231b"></script>
-<script src="assets/online.js?v=20261231b"></script>
-<script src="assets/engine.js?v=20261231b"></script>
-<script src="assets/app.js?v=20261231b"></script>
+<script src="vendor/chess.js?v=20261231c"></script>
+<script src="assets/pieces.js?v=20261231c"></script>
+<script src="assets/i18n.js?v=20261231c"></script>
+<script src="assets/lessons.js?v=20261231c"></script>
+<script src="assets/lessons.i18n.js?v=20261231c"></script>
+<script src="assets/site-config.js?v=20261231c"></script>
+<script src="assets/legal.js?v=20261231c"></script>
+<script src="assets/puzzles.data.js?v=20261231c"></script>
+    <script src="assets/bots.js?v=20261231c"></script>
+    <script src="assets/elo.js?v=20261231c"></script>
+<script src="assets/premove.js?v=20261231c"></script>
+<script src="vendor/supabase/supabase.js?v=20261231c"></script>
+<script src="assets/online.js?v=20261231c"></script>
+<script src="assets/engine.js?v=20261231c"></script>
+<script src="assets/app.js?v=20261231c"></script>
 </body>
 </html>

@@ -99,6 +99,15 @@ test('Elo-Stufen: Überraschung bringt viel, Favoritensieg wenig', async () => {
 test('Spielernamen werden geprüft', async () => {
     const L = await load();
     assert.ok(L.validUsername('Joker_42'));
+    // Namen können nicht kopiert werden: gleiche Schlüssel für Varianten
+    const k = L.usernameKey('joker_checkmate');
+    for (const v of ['Joker_Checkmate', 'jokercheckmate', 'J0KER_CHECKMATE', 'joker__check_mate', 'j0k3r_ch3ckmat3']) {
+        assert.equal(L.usernameKey(v), k, v);
+    }
+    assert.notEqual(L.usernameKey('joker_checkmate2'), k);
+    assert.ok(!L.validUsername('chess_joker'));
+    assert.ok(!L.validUsername('Chess_J0ker'));
+    assert.ok(!L.validUsername('Admin'));
     assert.ok(!L.validUsername('ab'));
     assert.ok(!L.validUsername('Max Muster'));
     assert.ok(!L.validUsername('admin123'));
@@ -124,6 +133,15 @@ test('Datenbank: Gegnersuche, Einladung, Zugriffsregeln (PGlite)', async () => {
     const profiles = (await db.query('select username from public.profiles')).rows;
     assert.equal(profiles.length, 2);
     assert.match(profiles[0].username, /^Spieler\d{6}$/);
+
+    // Spielernamen sind kopiergeschützt: Varianten desselben Namens werden von der Datenbank abgelehnt
+    await db.query(`update public.profiles set username = 'Joker_Checkmate', username_set = true where id = $1`, [u1]);
+    for (const copy of ['joker_checkmate', 'JokerCheckmate', 'J0ker_Checkmate', 'j0k3r_ch3ckmat3']) {
+        await assert.rejects(db.query(`update public.profiles set username = $1 where id = $2`, [copy, u2]), copy);
+    }
+    await db.query(`update public.profiles set username = 'Joker_Checkmate_2' where id = $1`, [u2]);
+    const keys = (await db.query('select username_key from public.profiles order by username')).rows.map(r => r.username_key);
+    assert.deepEqual(keys, ['jokercheckmate', 'jokercheckmate2']);
 
     // Erste Suche legt wartende Partie an, zweite Suche tritt bei
     const g1 = (await db.query(`select public.match_seek($1, 'blitz', 180000) as id`, [u1])).rows[0].id;

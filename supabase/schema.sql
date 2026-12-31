@@ -7,6 +7,9 @@
 create table if not exists public.profiles (
     id uuid primary key references auth.users (id) on delete cascade,
     username text not null unique check (username ~ '^[A-Za-z0-9_]{3,20}$'),
+    -- Vergleichsschlüssel (siehe usernameKey in logic.mjs): Gross/Klein, _ und 0/1/3/4/5 zählen nicht,
+    -- damit niemand einen Namen „kopieren“ kann (z. B. Joker_Checkmate vs. jokercheckmate vs. J0ker_checkmate).
+    username_key text generated always as (translate(lower(username), '01345_', 'oleas')) stored unique,
     username_set boolean not null default false,
     elo integer not null default 100 check (elo >= 0),
     games integer not null default 0,
@@ -27,7 +30,8 @@ declare
 begin
     loop
         candidate := 'Spieler' || lpad((floor(random() * 1000000))::int::text, 6, '0');
-        exit when not exists (select 1 from public.profiles where username = candidate);
+        exit when not exists (select 1 from public.profiles
+                              where username_key = translate(lower(candidate), '01345_', 'oleas'));
     end loop;
     insert into public.profiles (id, username) values (new.id, candidate);
     return new;

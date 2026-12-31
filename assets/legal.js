@@ -1,5 +1,5 @@
 /**
- * Joker_checkmate.com – Rechtliche Seiten: Datenschutz, Kontakt/Impressum, Lizenzen.
+ * Joker_checkmate.com – Rechtliche Seiten: Datenschutz, Kontakt/Impressum, Lizenzen, Namensrichtlinie.
  * Massgebend ist die deutsche Fassung; Englisch und Dänisch sind Übersetzungen.
  * Betreiberangaben kommen aus assets/site-config.js (SITE_CONFIG).
  */
@@ -31,10 +31,23 @@
 
     /* ---------------------------------------------------------------- Deutsch */
     const de = {
-        tabs: { privacy: 'Datenschutz', imprint: 'Kontakt & Impressum', licenses: 'Lizenzen & Quellen' },
+        tabs: { privacy: 'Datenschutz', imprint: 'Kontakt & Impressum', licenses: 'Lizenzen & Quellen', names: 'Namensrichtlinie' },
         email: 'E-Mail',
         contactVia: 'Kontakt über',
         operatorFallback: acc => `Betreiber des GitHub-Kontos ${acc}`,
+        names: () => [
+            p('Dein Spielername ist öffentlich sichtbar (Rangliste, Profil, Online-Partien). Damit sich alle wohlfühlen, gelten diese Regeln. Stand: 31.12.2026.'),
+            h('1. Format'),
+            ul(['3–20 Zeichen: Buchstaben A–Z, Ziffern 0–9 und Unterstrich _.', 'Keine Leerzeichen, Umlaute, Emojis oder Sonderzeichen.']),
+            h('2. Jeder Name gibt es nur einmal'),
+            ul(['Wer einen Namen zuerst wählt, behält ihn.', 'Auch fast gleiche Varianten sind gesperrt: Gross-/Kleinschreibung, Unterstriche und Ersatzziffern zählen nicht (0 = o, 1 = l, 3 = e, 4 = a, 5 = s). Ist <strong>Joker_checkmate</strong> vergeben, gehen auch <strong>jokercheckmate</strong>, <strong>JOKER_CHECKMATE</strong> oder <strong>J0ker_checkmate</strong> nicht mehr.', 'Ein Name wird erst wieder frei, wenn das Konto gelöscht wird.']),
+            h('3. Nicht erlaubt'),
+            ul(['Beleidigungen, Schimpfwörter, Drohungen.', 'Rassistische, sexistische, diskriminierende, sexuelle oder gewaltverherrlichende Namen.', 'Namen, die sich als jemand anderes ausgeben: echte Personen, bekannte Spielerinnen und Spieler, andere Mitglieder, das Team oder die Bots (z. B. chess_joker, Admin, Moderator, Support, Offiziell).', 'Werbung, Webadressen, Social-Media-Handles oder Aufrufe, woanders hinzugehen.', 'Namen, die auf Betrug, Cheats oder verbotene Inhalte hinweisen.']),
+            h('4. Deine Sicherheit'),
+            ul(['Verwende nicht deinen vollen echten Namen, deine Adresse, Telefonnummer, E-Mail oder dein Alter.', 'Besonders Kinder und Jugendliche sollten einen Fantasienamen wählen.']),
+            h('5. Was passiert bei Verstössen'),
+            ul(['Ein Teil der verbotenen Wörter wird automatisch abgelehnt.', 'Der Betreiber kann unpassende Namen jederzeit ändern (z. B. in „Spieler123456“) oder das Konto bei wiederholten Verstössen sperren.', 'Unpassende Namen kannst du über die Kontaktstelle (siehe „Kontakt & Impressum“) melden.'])
+        ].join(''),
         privacy: cfg => [
             p(`Diese Erklärung informiert gemäss Schweizer Datenschutzgesetz (DSG) und – soweit anwendbar – EU-Datenschutz-Grundverordnung (DSGVO) darüber, welche Personendaten beim Besuch von <strong>Joker_checkmate.com</strong> bearbeitet werden. Stand: ${esc(cfg.lastUpdated)}.`),
             h('1. Verantwortlich'),
@@ -100,10 +113,23 @@
 
     /* ---------------------------------------------------------------- English */
     const en = {
-        tabs: { privacy: 'Privacy', imprint: 'Contact & legal notice', licenses: 'Licences & sources' },
+        tabs: { privacy: 'Privacy', imprint: 'Contact & legal notice', licenses: 'Licences & sources', names: 'Name policy' },
         email: 'E-mail',
         contactVia: 'Contact via',
         operatorFallback: acc => `Owner of the GitHub account ${acc}`,
+        names: () => [
+            p('Your player name is public (leaderboard, profile, online games). These rules help everyone feel welcome. Last updated: 31.12.2026.'),
+            h('1. Format'),
+            ul(['3–20 characters: letters A–Z, digits 0–9 and underscore _.', 'No spaces, accents, emojis or special characters.']),
+            h('2. Every name exists only once'),
+            ul(['Whoever picks a name first keeps it.', 'Near-identical variants are blocked too: upper/lower case, underscores and look-alike digits do not count (0 = o, 1 = l, 3 = e, 4 = a, 5 = s). If <strong>Joker_checkmate</strong> is taken, <strong>jokercheckmate</strong>, <strong>JOKER_CHECKMATE</strong> or <strong>J0ker_checkmate</strong> are not available either.', 'A name only becomes free again when the account is deleted.']),
+            h('3. Not allowed'),
+            ul(['Insults, swear words, threats.', 'Racist, sexist, discriminatory, sexual or violent names.', 'Names that pretend to be someone else: real people, well-known players, other members, the team or the bots (e.g. chess_joker, Admin, Moderator, Support, Official).', 'Advertising, web addresses, social-media handles or calls to go elsewhere.', 'Names referring to fraud, cheats or prohibited content.']),
+            h('4. Your safety'),
+            ul(['Do not use your full real name, address, phone number, e-mail or age.', 'Children and teenagers in particular should choose a made-up name.']),
+            h('5. What happens with violations'),
+            ul(['Some prohibited words are rejected automatically.', 'The operator may change unsuitable names at any time (e.g. to “Spieler123456”) or block the account after repeated violations.', 'You can report unsuitable names via the contact point (see “Contact & legal notice”).'])
+        ].join(''),
         privacy: cfg => [
             p(`This notice explains, in line with the Swiss Federal Act on Data Protection (FADP) and – where applicable – the EU General Data Protection Regulation (GDPR), which personal data is processed when you visit <strong>Joker_checkmate.com</strong>. Last updated: ${esc(cfg.lastUpdated)}. The German version is authoritative.`),
             h('1. Controller'),
@@ -169,10 +195,23 @@
 
     /* ---------------------------------------------------------------- Dansk */
     const da = {
-        tabs: { privacy: 'Privatliv', imprint: 'Kontakt & kolofon', licenses: 'Licenser & kilder' },
+        tabs: { privacy: 'Privatliv', imprint: 'Kontakt & kolofon', licenses: 'Licenser & kilder', names: 'Navneregler' },
         email: 'E-mail',
         contactVia: 'Kontakt via',
         operatorFallback: acc => `Ejeren af GitHub-kontoen ${acc}`,
+        names: () => [
+            p('Dit spillernavn er offentligt (rangliste, profil, online-partier). Disse regler hjælper alle til at føle sig velkomne. Opdateret: 31.12.2026.'),
+            h('1. Format'),
+            ul(['3–20 tegn: bogstaverne A–Z, tallene 0–9 og understregning _.', 'Ingen mellemrum, æ/ø/å, emojis eller specialtegn.']),
+            h('2. Hvert navn findes kun én gang'),
+            ul(['Den, der vælger et navn først, beholder det.', 'Næsten ens varianter er også spærret: store/små bogstaver, understregninger og tal der ligner bogstaver tæller ikke (0 = o, 1 = l, 3 = e, 4 = a, 5 = s). Er <strong>Joker_checkmate</strong> taget, kan <strong>jokercheckmate</strong>, <strong>JOKER_CHECKMATE</strong> eller <strong>J0ker_checkmate</strong> heller ikke bruges.', 'Et navn bliver først ledigt igen, når kontoen slettes.']),
+            h('3. Ikke tilladt'),
+            ul(['Fornærmelser, bandeord, trusler.', 'Racistiske, sexistiske, diskriminerende, seksuelle eller voldsforherligende navne.', 'Navne, der udgiver sig for at være en anden: virkelige personer, kendte spillere, andre medlemmer, holdet eller bots (fx chess_joker, Admin, Moderator, Support, Officiel).', 'Reklame, webadresser, sociale medier-navne eller opfordringer til at gå andre steder hen.', 'Navne, der henviser til svindel, snyd eller forbudt indhold.']),
+            h('4. Din sikkerhed'),
+            ul(['Brug ikke dit fulde rigtige navn, adresse, telefonnummer, e-mail eller alder.', 'Især børn og unge bør vælge et opdigtet navn.']),
+            h('5. Hvad sker der ved overtrædelser'),
+            ul(['Nogle forbudte ord afvises automatisk.', 'Operatøren kan til enhver tid ændre upassende navne (fx til „Spieler123456“) eller spærre kontoen ved gentagne overtrædelser.', 'Du kan anmelde upassende navne via kontaktpunktet (se „Kontakt & kolofon“).'])
+        ].join(''),
         privacy: cfg => [
             p(`Denne erklæring oplyser i henhold til den schweiziske databeskyttelseslov (DSG) og – hvor relevant – EU's databeskyttelsesforordning (GDPR), hvilke personoplysninger der behandles, når du besøger <strong>Joker_checkmate.com</strong>. Senest opdateret: ${esc(cfg.lastUpdated)}. Den tyske version er gældende.`),
             h('1. Dataansvarlig'),
@@ -274,7 +313,7 @@
         return s;
     }
 
-    global.LEGAL = { render, tabLabel, SECTIONS: ['privacy', 'imprint', 'licenses'] };
+    global.LEGAL = { render, tabLabel, SECTIONS: ['privacy', 'imprint', 'licenses', 'names'] };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 if (typeof module !== 'undefined') module.exports = globalThis.LEGAL;

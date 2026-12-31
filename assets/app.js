@@ -1442,7 +1442,13 @@
             box.innerHTML = `<p class="text-sm text-zinc-300"></p><button type="button" class="acc-google"></button><p class="text-xs text-zinc-500"></p>`;
             const [p1, p2] = box.querySelectorAll('p');
             p1.textContent = t('acc.intro');
-            p2.textContent = t('acc.privacy');
+            p2.textContent = t('acc.privacy') + ' ';
+            const pol = document.createElement('a');
+            pol.href = '#namensrichtlinie';
+            pol.className = 'text-accent underline';
+            pol.textContent = t('foot.names');
+            pol.onclick = e => { e.preventDefault(); closeAccount(); openLegal('names'); };
+            p2.appendChild(pol);
             const btn = box.querySelector('button');
             btn.textContent = t('acc.google');
             btn.onclick = () => { closeAccount(); showView('online'); JCOnline.login(); };
@@ -2937,7 +2943,7 @@
     }
 
     /* ---------- Rechtliches: Datenschutz, Kontakt/Impressum, Lizenzen ---------- */
-    const LEGAL_HASH = { privacy: '#datenschutz', imprint: '#impressum', licenses: '#lizenzen' };
+    const LEGAL_HASH = { privacy: '#datenschutz', imprint: '#impressum', licenses: '#lizenzen', names: '#namensrichtlinie' };
     let legalSection = null;
 
     function renderLegalDataState(note) {
