@@ -1254,11 +1254,21 @@
 
     /* ---------- Eigene Elo gegen Bots (Start 100, Stufen aus assets/elo.js) ---------- */
     const MY_ELO_KEY = 'chess_n9_elo_v1';
+    const ELO_RESET_KEY = 'jc_elo_reset_20261231';
     const JOKER_RATING = 3200;   // Wertung von chess_joker für die Elo-Berechnung
     let ratedGame = false;
     let myElo = loadMyElo();
 
     function loadMyElo() {
+        // Einmaliger Reset auf 100 (Bots sind seit 31.12.2026 ungewertet)
+        try {
+            if (!localStorage.getItem(ELO_RESET_KEY)) {
+                const fresh = { elo: JokerElo.START_ELO, games: 0, wins: 0, draws: 0, losses: 0 };
+                localStorage.setItem(MY_ELO_KEY, JSON.stringify(fresh));
+                localStorage.setItem(ELO_RESET_KEY, '1');
+                return fresh;
+            }
+        } catch (e) { /* ignorieren */ }
         try {
             const raw = JSON.parse(localStorage.getItem(MY_ELO_KEY) || 'null');
             if (raw && Number.isInteger(raw.elo)) return { games: 0, wins: 0, draws: 0, losses: 0, ...raw };
@@ -3055,11 +3065,7 @@
             (Array.isArray(data.learned) ? data.learned : []).forEach(id => {
                 if (LESSONS.some(l => l.id === id)) learnedSet.add(id);
             });
-            if (data.botElo && Number.isInteger(data.botElo.elo) && (data.botElo.games || 0) > myElo.games) {
-                myElo = { ...myElo, ...data.botElo };   // Gerät mit mehr gespielten Partien gewinnt
-                try { localStorage.setItem(MY_ELO_KEY, JSON.stringify(myElo)); } catch (e) { /* ignorieren */ }
-                renderMyElo();
-            }
+            // Bot-Elo wird nicht mehr übernommen (Bots sind ungewertet, Elo wurde auf 100 zurückgesetzt)
             Object.entries(data.puzzles || {}).forEach(([id, v]) => {
                 if ((v === 1 || v === 2) && v > (pzState.done[id] || 0)) pzState.done[id] = v;
             });
