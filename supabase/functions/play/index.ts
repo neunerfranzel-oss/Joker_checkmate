@@ -8,7 +8,7 @@ import { Chess } from 'npm:chess.js@0.10.3';
 import * as L from './logic.mjs';
 
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ||
-    'https://neunerfranzel-oss.github.io,http://localhost:8080').split(',');
+    'https://neunerfranzel-oss.github.io,https://joker-checkmate.com,https://www.joker-checkmate.com,http://localhost:8080').split(',');
 
 function cors(req: Request) {
     const origin = req.headers.get('Origin') || '';
